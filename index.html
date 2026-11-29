@@ -88,6 +88,11 @@ input.invalid { border-color: var(--bad); background: var(--bad-bg); }
 .trip header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .trip header b { font-size: 16px; }
 .bar { height: 10px; border-radius: 6px; background: var(--soft); overflow: hidden; }
+.bar.mini { height: 6px; margin-top: 4px; min-width: 36px; }
+td.sel, th.sel { background: var(--soft); }
+table.compact th, table.compact td { padding: 8px 5px; font-size: 13px; }
+table.compact th:first-child, table.compact td:first-child { padding-left: 2px; }
+td.tot { min-width: 56px; }
 .bar i { display: block; height: 100%; background: var(--brand); }
 .trip dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 12px 0 0; font-size: 13px; }
 .trip dt { color: var(--muted); } .trip dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
@@ -564,11 +569,16 @@ function renderDash() {
   const nccs = [...new Set(S.trucks.map((t) => t.ncc))].sort();
   const nccOf = (plate) => (truckByPlate(plate) || {}).ncc || "Chưa rõ nhà xe";
   const nccList = [...new Set([...nccs, ...rows.map((r) => nccOf(r.plate))])];
-  const nccRows = nccList.map((n) => {
-    const c = trips.map((tr) => slipSet((r) => r.trip === tr && nccOf(r.plate) === n));
-    return `<tr><td>${esc(n)}</td>${c.map((x) => `<td>${x}</td>`).join("")}<td><b>${slipSet((r) => nccOf(r.plate) === n)}</b></td></tr>`;
-  }).join("");
-  const nccFoot = `<tr><td>Tổng</td>${trips.map((tr) => `<td>${slipSet((r) => r.trip === tr)}</td>`).join("")}<td>${slipSet(() => true)}</td></tr>`;
+  const allRows = S.rows.filter((r) => r.proj === proj);
+  const slipSetAll = (f) => new Set(allRows.filter(f).map((r) => r.slip)).size;
+  const inFilter = (r) => !selTrip || r.trip === selTrip;
+  const nccData = nccList.map((n) => ({ n, c: allTrips.map((tr) => slipSetAll((r) => r.trip === tr && nccOf(r.plate) === n)), tot: slipSetAll((r) => inFilter(r) && nccOf(r.plate) === n) }));
+  nccData.sort((a, b) => b.tot - a.tot || a.n.localeCompare(b.n, "vi"));
+  const nccMax = Math.max(1, ...nccData.map((x) => x.tot));
+  const cs = (tr) => (tr === selTrip ? ' class="sel"' : "");
+  const nccRows = nccData.map((x) => `<tr><td>${esc(x.n)}</td>${x.c.map((v, i) => `<td${cs(allTrips[i])}>${v}</td>`).join("")}<td class="tot"><b>${x.tot}</b><div class="bar mini"><i style="width:${Math.round((x.tot / nccMax) * 100)}%"></i></div></td></tr>`).join("");
+  const nccFoot = `<tr><td>Tổng</td>${allTrips.map((tr) => `<td${cs(tr)}>${slipSetAll((r) => r.trip === tr)}</td>`).join("")}<td>${slipSetAll(inFilter)}</td></tr>`;
+  const nccHead = `<tr><th>Nhà xe</th>${allTrips.map((tr) => `<th${cs(tr)}>Trip ${tr}</th>`).join("")}<th>Tổng</th></tr>`;
 
   const days = [...new Set(rows.map((r) => r.date))].sort((a, b) => vnKey(a) - vnKey(b));
   let cum = 0;
@@ -586,8 +596,8 @@ function renderDash() {
     <div class="card"><h3>Số ống đã xuất theo ca</h3><div class="scroll"><table>
       <thead><tr><th>Trip</th>${CA.map((c) => `<th>${c}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${caRows}</tbody>
       <tfoot><tr><td>Tổng</td>${caTot.map((x) => `<td>${x}</td>`).join("")}<td>${done}</td></tr></tfoot></table></div></div>
-    <div class="card"><h3>Số chuyến xe theo nhà xe (đếm theo số phiếu)</h3><div class="scroll"><table>
-      <thead><tr><th>Nhà xe</th>${trips.map((tr) => `<th>Trip ${tr}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${nccRows}</tbody><tfoot>${nccFoot}</tfoot></table></div></div>
+    <div class="card"><h3>Số chuyến xe theo nhà xe (đếm theo số phiếu)</h3><div class="sub" style="margin:-4px 0 8px">${selTrip ? "Đang lọc Trip " + selTrip + ": cột Tổng chỉ tính trip này, các cột trip khác để so sánh." : "Tất cả trip: cột Tổng là cộng các trip."}</div><div class="scroll"><table class="compact">
+      <thead>${nccHead}</thead><tbody>${nccRows}</tbody><tfoot>${nccFoot}</tfoot></table></div></div>
     <div class="card"><h3>Diễn biến theo ngày</h3>
       ${dayData.length ? `<div class="legend">${CA.map((c, i) => `<span><i style="background:var(--ca${(i % 4) + 1})"></i>${c}</span>`).join("")}</div>${chart(dayData)}
       <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Ngày</th>${CA.map((c) => `<th>${c}</th>`).join("")}<th>Trong ngày</th><th>Lũy kế</th></tr></thead><tbody>${dayRows}</tbody></table></div>` : `<div class="empty">Chưa có ống nào được xuất.</div>`}
