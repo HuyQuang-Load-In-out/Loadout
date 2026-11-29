@@ -572,13 +572,14 @@ function renderDash() {
   const allRows = S.rows.filter((r) => r.proj === proj);
   const slipSetAll = (f) => new Set(allRows.filter(f).map((r) => r.slip)).size;
   const inFilter = (r) => !selTrip || r.trip === selTrip;
-  const nccData = nccList.map((n) => ({ n, c: allTrips.map((tr) => slipSetAll((r) => r.trip === tr && nccOf(r.plate) === n)), tot: slipSetAll((r) => inFilter(r) && nccOf(r.plate) === n) }));
+  // Chọn một trip: cột là Ca 1, Ca 2, Ca 3... Tất cả trip: cột là từng trip.
+  const cols = selTrip ? CA.map((c) => ({ label: c, f: (r) => r.ca === c })) : allTrips.map((tr) => ({ label: "Trip " + tr, f: (r) => r.trip === tr }));
+  const nccData = nccList.map((n) => ({ n, c: cols.map((col) => slipSetAll((r) => inFilter(r) && col.f(r) && nccOf(r.plate) === n)), tot: slipSetAll((r) => inFilter(r) && nccOf(r.plate) === n) }));
   nccData.sort((a, b) => b.tot - a.tot || a.n.localeCompare(b.n, "vi"));
   const nccMax = Math.max(1, ...nccData.map((x) => x.tot));
-  const cs = (tr) => (tr === selTrip ? ' class="sel"' : "");
-  const nccRows = nccData.map((x) => `<tr><td>${esc(x.n)}</td>${x.c.map((v, i) => `<td${cs(allTrips[i])}>${v}</td>`).join("")}<td class="tot"><b>${x.tot}</b><div class="bar mini"><i style="width:${Math.round((x.tot / nccMax) * 100)}%"></i></div></td></tr>`).join("");
-  const nccFoot = `<tr><td>Tổng</td>${allTrips.map((tr) => `<td${cs(tr)}>${slipSetAll((r) => r.trip === tr)}</td>`).join("")}<td>${slipSetAll(inFilter)}</td></tr>`;
-  const nccHead = `<tr><th>Nhà xe</th>${allTrips.map((tr) => `<th${cs(tr)}>Trip ${tr}</th>`).join("")}<th>Tổng</th></tr>`;
+  const nccRows = nccData.map((x) => `<tr><td>${esc(x.n)}</td>${x.c.map((v) => `<td>${v}</td>`).join("")}<td class="tot"><b>${x.tot}</b><div class="bar mini"><i style="width:${Math.round((x.tot / nccMax) * 100)}%"></i></div></td></tr>`).join("");
+  const nccFoot = `<tr><td>Tổng</td>${cols.map((col) => `<td>${slipSetAll((r) => inFilter(r) && col.f(r))}</td>`).join("")}<td>${slipSetAll(inFilter)}</td></tr>`;
+  const nccHead = `<tr><th>Nhà xe</th>${cols.map((col) => `<th>${esc(col.label)}</th>`).join("")}<th>Tổng</th></tr>`;
 
   const days = [...new Set(rows.map((r) => r.date))].sort((a, b) => vnKey(a) - vnKey(b));
   let cum = 0;
@@ -596,7 +597,7 @@ function renderDash() {
     <div class="card"><h3>Số ống đã xuất theo ca</h3><div class="scroll"><table>
       <thead><tr><th>Trip</th>${CA.map((c) => `<th>${c}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${caRows}</tbody>
       <tfoot><tr><td>Tổng</td>${caTot.map((x) => `<td>${x}</td>`).join("")}<td>${done}</td></tr></tfoot></table></div></div>
-    <div class="card"><h3>Số chuyến xe theo nhà xe (đếm theo số phiếu)</h3><div class="sub" style="margin:-4px 0 8px">${selTrip ? "Đang lọc Trip " + selTrip + ": cột Tổng chỉ tính trip này, các cột trip khác để so sánh." : "Tất cả trip: cột Tổng là cộng các trip."}</div><div class="scroll"><table class="compact">
+    <div class="card"><h3>Số chuyến xe theo nhà xe (đếm theo số phiếu)</h3><div class="sub" style="margin:-4px 0 8px">${selTrip ? "Trip " + selTrip + ": số chuyến của từng nhà xe theo từng ca." : "Tất cả trip: số chuyến của từng nhà xe theo từng trip. Chọn một trip để xem theo ca."}</div><div class="scroll"><table class="compact">
       <thead>${nccHead}</thead><tbody>${nccRows}</tbody><tfoot>${nccFoot}</tfoot></table></div></div>
     <div class="card"><h3>Diễn biến theo ngày</h3>
       ${dayData.length ? `<div class="legend">${CA.map((c, i) => `<span><i style="background:var(--ca${(i % 4) + 1})"></i>${c}</span>`).join("")}</div>${chart(dayData)}
