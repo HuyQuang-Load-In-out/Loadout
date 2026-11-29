@@ -101,6 +101,10 @@ tfoot td { font-weight: 800; border-bottom: 0; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .toolbar select, .toolbar input { width: auto; min-width: 140px; }
+.qfilter { display: flex; gap: 8px; flex: 1 1 320px; justify-content: flex-end; min-width: 0; max-width: 100%; }
+.qfilter select { flex: 0 0 130px; min-width: 0; width: 130px; }
+.qfilter input { flex: 1 1 0; width: 0; min-width: 0; }
+@media (max-width: 520px) { .qfilter { flex-basis: 100%; } }
 .empty { text-align: center; color: var(--muted); padding: 28px 8px; }
 .sec { display: flex; flex-direction: column; gap: 12px; }
 svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
@@ -192,7 +196,14 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
   <section id="view-list" class="card" hidden>
     <div class="toolbar">
       <div><h2 style="margin:0">Danh sách phiếu đã tạo</h2><div class="sub" id="list-sub" style="margin:2px 0 0"></div></div>
-      <input id="list-q" type="search" placeholder="Tìm số phiếu, BKS, số ống">
+      <div class="qfilter">
+        <select id="list-field" aria-label="Lọc theo">
+          <option value="slip">Số phiếu</option>
+          <option value="pipe">Số pipe</option>
+          <option value="plate">Số BKS</option>
+        </select>
+        <input id="list-q" type="search" placeholder="Nhập số phiếu cần tìm" autocomplete="off">
+      </div>
     </div>
     <div id="list"></div>
   </section>
@@ -471,11 +482,13 @@ function renderList() {
   const q = up($("list-q").value);
   let all = slipsOf(S.rows).sort((a, b) => vnKey(b.date) - vnKey(a.date));
   $("list-sub").textContent = `${all.length} phiếu · ${S.rows.length} ống đã xuất`;
-  if (q) all = all.filter((s) => up(s.slip).includes(q) || up(s.plate).includes(q) || s.pipes.some((p) => up(p).includes(q)));
+  const fld = $("list-field").value, qc = normP(q);
+  if (q) all = all.filter((s) => fld === "plate" ? normP(s.plate).includes(qc) : fld === "pipe" ? s.pipes.some((p) => up(p).includes(q.replace(/\s+/g, ""))) : up(s.slip).includes(q));
+  if (q) $("list-sub").textContent = `Tìm thấy ${all.length} phiếu trong ${slipsOf(S.rows).length} phiếu`;
   if (!all.length) { $("list").innerHTML = `<div class="empty">${S.rows.length ? "Không có phiếu nào khớp." : "Chưa có phiếu nào. Tạo phiếu đầu tiên ở tab Tạo mới."}</div>`; return; }
   $("list").innerHTML = all.map((s) => {
     const t = truckByPlate(s.plate);
-    return `<details class="list-item"><summary><span><b>Phiếu ${esc(s.slip)}</b> <span class="pill">${esc(s.proj)} · Trip ${s.trip}</span> <span class="pill">${esc(s.ca)}</span></span><span class="pill ok">${s.pipes.length} ống</span></summary>
+    return `<details class="list-item"${q && fld === "pipe" ? " open" : ""}><summary><span><b>Phiếu ${esc(s.slip)}</b> <span class="pill">${esc(s.proj)} · Trip ${s.trip}</span> <span class="pill">${esc(s.ca)}</span></span><span class="pill ok">${s.pipes.length} ống</span></summary>
       <div class="meta">${esc(s.date)}${s.time ? " " + esc(s.time) : ""} · ${esc(s.plate)} · ${esc(t ? t.ncc : "chưa rõ nhà xe")}${t && t.driver ? " · " + esc(t.driver) : ""}</div>
       <div class="pipes">${s.pipes.map((p) => `<span>${esc(p)}</span>`).join("")}</div></details>`;
   }).join("");
@@ -612,6 +625,7 @@ $("bulk-add").addEventListener("click", () => {
   renderChips();
 });
 $("list-q").addEventListener("input", renderList);
+$("list-field").addEventListener("change", () => { $("list-q").placeholder = { slip: "Nhập số phiếu cần tìm", pipe: "Nhập số pipe cần tìm", plate: "Nhập số BKS cần tìm (vd 64144)" }[$("list-field").value]; renderList(); $("list-q").focus(); });
 $("d-proj").addEventListener("change", renderDash);
 
 /* ---------- nhập bằng giọng nói (micro) ---------- */
