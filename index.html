@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4e8a">
 <title>Phiếu xuất ống - Huy Quang</title>
-<style>*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0}</style>
+<style>*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0}.exec h4 { margin: 20px 0 8px; font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.exec-top { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.exec-top svg.ring { flex: 0 0 auto; }
+.exec-stats { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 12px 20px; flex: 1 1 220px; }
+.exec-stats b { display: block; font-size: 21px; line-height: 1.15; }
+.exec-stats span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.stack { display: flex; height: 36px; border-radius: 10px; overflow: hidden; background: var(--soft); }
+.stack i { display: flex; align-items: center; justify-content: center; color: var(--card); font: 700 12px var(--font); font-style: normal; min-width: 0; overflow: hidden; text-shadow: 0 0 2px rgba(0,0,0,.35); }
+.exec .legend { margin-top: 8px; }
+</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: one narrow column app (form, list) plus a wider dashboard view, tabs on top like the company's slip page */
@@ -13,7 +22,7 @@
   --bg: #eef2f8; --card: #ffffff; --ink: #14233b; --muted: #5d6b82; --line: #d9e1ee;
   --brand: #1f4e8a; --brand-ink: #ffffff; --soft: #eaf0fa; --soft-ink: #1f3a63;
   --ok: #1a7f4b; --ok-bg: #e3f4ea; --warn: #9a6200; --warn-bg: #fff3d6; --bad: #b3261e; --bad-bg: #fde8e6;
-  --ca1: #1f4e8a; --ca2: #2a9d8f; --ca3: #e0a100; --ca4: #c8553d;
+  --ca1: #1f4e8a; --ca2: #2a9d8f; --ca3: #e0a100; --ca4: #c8553d; --c5: #7b5ea7; --c6: #6b7a90;
   --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,14 +30,14 @@
     --bg: #0e1626; --card: #16233a; --ink: #e8eefa; --muted: #93a3bf; --line: #2a3b59;
     --brand: #5b92e0; --brand-ink: #0b1526; --soft: #1d2d4b; --soft-ink: #cfe0ff;
     --ok: #5fd39a; --ok-bg: #12332a; --warn: #f0c14b; --warn-bg: #3a2f10; --bad: #ff8f86; --bad-bg: #3d1a18;
-    --ca1: #6aa3f0; --ca2: #4cc5b5; --ca3: #f0c14b; --ca4: #ef8a73; color-scheme: dark;
+    --ca1: #6aa3f0; --ca2: #4cc5b5; --ca3: #f0c14b; --ca4: #ef8a73; --c5: #b39ddb; --c6: #9fb0c8; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0e1626; --card: #16233a; --ink: #e8eefa; --muted: #93a3bf; --line: #2a3b59;
   --brand: #5b92e0; --brand-ink: #0b1526; --soft: #1d2d4b; --soft-ink: #cfe0ff;
   --ok: #5fd39a; --ok-bg: #12332a; --warn: #f0c14b; --warn-bg: #3a2f10; --bad: #ff8f86; --bad-bg: #3d1a18;
-  --ca1: #6aa3f0; --ca2: #4cc5b5; --ca3: #f0c14b; --ca4: #ef8a73; color-scheme: dark;
+  --ca1: #6aa3f0; --ca2: #4cc5b5; --ca3: #f0c14b; --ca4: #ef8a73; --c5: #b39ddb; --c6: #9fb0c8; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; margin: 0;
@@ -581,10 +590,30 @@ function renderDash() {
   const nccFoot = `<tr><td>Tổng</td>${cols.map((col) => `<td>${slipSetAll((r) => inFilter(r) && col.f(r))}</td>`).join("")}<td>${slipSetAll(inFilter)}</td></tr>`;
   const nccHead = `<tr><th>Nhà xe</th>${cols.map((col) => `<th>${esc(col.label)}</th>`).join("")}<th>Tổng</th></tr>`;
 
-  const days = [...new Set(rows.map((r) => r.date))].sort((a, b) => vnKey(a) - vnKey(b));
-  let cum = 0;
-  const dayData = days.map((d) => { const c = CA.map((ca) => rows.filter((r) => r.date === d && r.ca === ca).length); const s = c.reduce((a, b) => a + b, 0); cum += s; return { d, c, s, cum }; });
-  const dayRows = dayData.slice().reverse().map((x) => `<tr><td>${esc(x.d)}</td>${x.c.map((v) => `<td>${v}</td>`).join("")}<td><b>${x.s}</b></td><td>${x.cum}</td></tr>`).join("");
+  // ----- Tổng quan điều hành: tỷ lệ + sơ đồ -----
+  const pctF = (v) => (Math.round(v * 1000) / 10).toString().replace(".", ",") + "%";
+  const donePct = total ? done / total : 0;
+  const wins = new Map();
+  rows.forEach((r) => { const k = rowKey(r); if (k == null) return; wins.set(k, (wins.get(k) || 0) + 1); });
+  const winList = [...wins.entries()].sort((a, b) => a[0] - b[0]);
+  const nWin = winList.length, avgWin = nWin ? done / nWin : 0;
+  const etaWin = avgWin > 0 ? Math.ceil((total - done) / avgWin) : 0;
+  let cumW = 0;
+  const winData = winList.map(([k, v]) => { cumW += v; const d = new Date(Math.floor(k / 2) * 86400000); return { label: p2(d.getUTCDate()) + "/" + p2(d.getUTCMonth() + 1), part: k % 2 ? "đêm" : "ngày", v, cum: cumW }; });
+  const PAL = ["var(--ca1)", "var(--ca2)", "var(--ca3)", "var(--ca4)", "var(--c5)", "var(--c6)"];
+  const stackHtml = (items, unit) => {
+    const sum = items.reduce((a, x) => a + x.v, 0);
+    if (!sum) return `<div class="empty">Chưa có dữ liệu.</div>`;
+    return `<div class="stack" role="img" aria-label="Tỷ lệ">${items.map((x, i) => `<i style="flex:${x.v};background:${PAL[i % PAL.length]}" title="${esc(x.label)}: ${x.v} ${unit} (${pctF(x.v / sum)})">${x.v / sum >= 0.1 ? pctF(x.v / sum) : ""}</i>`).join("")}</div>
+      <div class="legend">${items.map((x, i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.label)} · ${x.v} ${unit} · ${pctF(x.v / sum)}</span>`).join("")}</div>`;
+  };
+  const caItems = CA.map((c) => ({ label: c, v: rows.filter((r) => r.ca === c).length })).filter((x) => x.v > 0);
+  const nccItems = nccData.filter((x) => x.tot > 0).map((x) => ({ label: x.n, v: x.tot }));
+  const ringHtml = (() => {
+    const R = 52, C = 2 * Math.PI * R, off = C * (1 - Math.min(1, donePct));
+    return `<svg class="ring" viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Hoàn thành ${pctF(donePct)}"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--soft)" stroke-width="16"/><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--ok)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 70 70)"/><text x="70" y="70" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${pctF(donePct)}</text><text x="70" y="92" text-anchor="middle" font-size="12" fill="var(--muted)">hoàn thành</text></svg>`;
+  })();
+  const scopeText = proj + (selTrip ? " · Trip " + selTrip : " · Tất cả trip");
 
   $("dash").innerHTML = `
     <div class="kpis">
@@ -599,25 +628,45 @@ function renderDash() {
       <tfoot><tr><td>Tổng</td>${caTot.map((x) => `<td>${x}</td>`).join("")}<td>${done}</td></tr></tfoot></table></div></div>
     <div class="card"><h3>Số chuyến xe theo nhà xe (đếm theo số phiếu)</h3><div class="sub" style="margin:-4px 0 8px">${selTrip ? "Trip " + selTrip + ": số chuyến của từng nhà xe theo từng ca." : "Tất cả trip: số chuyến của từng nhà xe theo từng trip. Chọn một trip để xem theo ca."}</div><div class="scroll"><table class="compact">
       <thead>${nccHead}</thead><tbody>${nccRows}</tbody><tfoot>${nccFoot}</tfoot></table></div></div>
-    <div class="card"><h3>Diễn biến theo ngày</h3>
-      ${dayData.length ? `<div class="legend">${CA.map((c, i) => `<span><i style="background:var(--ca${(i % 4) + 1})"></i>${c}</span>`).join("")}</div>${chart(dayData)}
-      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Ngày</th>${CA.map((c) => `<th>${c}</th>`).join("")}<th>Trong ngày</th><th>Lũy kế</th></tr></thead><tbody>${dayRows}</tbody></table></div>` : `<div class="empty">Chưa có ống nào được xuất.</div>`}
+    <div class="card exec"><h3>Tổng quan điều hành</h3>
+      <div class="sub" style="margin:-4px 0 0">${esc(scopeText)}</div>
+      <div class="exec-top">${ringHtml}
+        <div class="exec-stats">
+          <div><b>${done} / ${total}</b><span>Ống đã xuất / tổng</span></div>
+          <div><b>${total - done}</b><span>Ống còn lại</span></div>
+          <div><b>${nWin ? Math.round(avgWin) : "—"}</b><span>Năng suất TB (ống/ca làm việc)</span></div>
+          <div><b>${nWin && total > done ? "~" + etaWin : (total && done >= total ? "0" : "—")}</b><span>Ước tính ca làm việc còn lại</span></div>
+        </div>
+      </div>
+      <h4>Tiến độ theo ca làm việc (cột: ống xuất · đường: % lũy kế)</h4>
+      ${winData.length ? execChart(winData, total) : `<div class="empty">Chưa có ống nào được xuất.</div>`}
+      <h4>Tỷ lệ ống xuất theo ca</h4>
+      ${stackHtml(caItems, "ống")}
+      <h4>Tỷ lệ chuyến xe theo nhà xe</h4>
+      ${stackHtml(nccItems, "chuyến")}
+      <div class="sub" style="margin-top:12px">Ca làm việc: ngày 07:00–18:00, đêm 19:00–06:00. Số ca còn lại là ước tính theo năng suất trung bình, chỉ mang tính tham khảo.</div>
     </div>`;
 }
-function chart(data) {
-  const W = 720, H = 220, L = 34, B = 26, T = 10, R = 8;
-  const max = Math.max(5, ...data.map((d) => d.s));
-  const nice = Math.ceil(max / 5) * 5, step = nice / 5;
-  const bw = Math.min(54, (W - L - R) / data.length * 0.62), gap = (W - L - R) / data.length;
-  const y = (v) => T + (H - T - B) * (1 - v / nice);
+function execChart(data, total) {
+  const W = 720, H = 260, L = 40, R = 46, T = 24, B = 48;
+  const max = Math.max(5, ...data.map((d) => d.v)), nice = Math.ceil(max / 5) * 5, step = nice / 5;
+  const y = (v) => T + (H - T - B) * (1 - v / nice), y2 = (p) => T + (H - T - B) * (1 - p);
+  const gap = (W - L - R) / data.length, bw = Math.min(56, gap * 0.6);
   let g = "";
   for (let i = 0; i <= 5; i++) { const v = i * step; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`; }
+  [0, 25, 50, 75, 100].forEach((p) => { g += `<text x="${W - R + 6}" y="${y2(p / 100) + 4}" fill="var(--ok)">${p}%</text>`; });
+  let pts = "";
   data.forEach((d, i) => {
-    const x = L + gap * i + (gap - bw) / 2; let acc = 0;
-    d.c.forEach((v, k) => { if (!v) return; g += `<rect x="${x}" y="${y(acc + v)}" width="${bw}" height="${y(acc) - y(acc + v)}" fill="var(--ca${(k % 4) + 1})"><title>${esc(d.d)} · Ca ${k + 1}: ${v} ống</title></rect>`; acc += v; });
-    g += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(d.d.slice(0, 5))}</text>`;
+    const cx = L + gap * i + gap / 2, x = cx - bw / 2, py = y2(Math.min(1, total ? d.cum / total : 0));
+    g += `<rect x="${x}" y="${y(d.v)}" width="${bw}" height="${y(0) - y(d.v)}" rx="4" fill="var(--brand)"><title>${esc(d.label)} ${d.part}: ${d.v} ống · lũy kế ${d.cum}</title></rect>`;
+    g += `<text x="${cx}" y="${y(d.v) - 5}" text-anchor="middle" font-weight="700" fill="var(--ink)">${d.v}</text>`;
+    g += `<text x="${cx}" y="${H - 28}" text-anchor="middle">${esc(d.label)}</text><text x="${cx}" y="${H - 12}" text-anchor="middle" fill="var(--muted)">${d.part}</text>`;
+    pts += `${i ? "L" : "M"}${cx},${py} `;
+    d._x = cx; d._y = py;
   });
-  return `<div class="scroll"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.max(320, data.length * 46)}px" role="img" aria-label="Số ống xuất mỗi ngày theo ca">${g}</svg></div>`;
+  g += `<path d="${pts}" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  data.forEach((d, i) => { g += `<circle cx="${d._x}" cy="${d._y}" r="4.5" fill="var(--card)" stroke="var(--ok)" stroke-width="2.5"/>`; if (i === data.length - 1 || data.length <= 6) g += `<text x="${d._x}" y="${d._y - 10}" text-anchor="middle" font-weight="700" fill="var(--ok)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${(Math.round((total ? d.cum / total : 0) * 1000) / 10).toString().replace(".", ",")}%</text>`; });
+  return `<div class="scroll"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.max(340, data.length * 62 + 90)}px" role="img" aria-label="Số ống xuất mỗi ca làm việc và tiến độ lũy kế">${g}</svg></div>`;
 }
 
 /* ---------- wiring ---------- */
