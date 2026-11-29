@@ -14,6 +14,17 @@
 .stack { display: flex; height: 36px; border-radius: 10px; overflow: hidden; background: var(--soft); }
 .stack i { display: flex; align-items: center; justify-content: center; color: var(--card); font: 700 12px var(--font); font-style: normal; min-width: 0; overflow: hidden; text-shadow: 0 0 2px rgba(0,0,0,.35); }
 .exec .legend { margin-top: 8px; }
+.list-actions { display: flex; gap: 8px; margin-top: 10px; }
+.list-actions .btn.ghost.danger { background: var(--bad-bg); color: var(--bad); }
+dialog#dlg { border: 0; border-radius: 16px; padding: 18px 16px; width: min(440px, calc(100vw - 24px)); background: var(--card); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+dialog#dlg::backdrop { background: rgba(0,0,0,.45); }
+dialog#dlg h3 { margin: 0 0 8px; font-size: 17px; }
+dialog#dlg label { display: block; margin: 12px 0 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+dialog#dlg .row2 { display: flex; gap: 8px; }
+dialog#dlg .row2 .btn { width: auto; margin-top: 0; padding: 10px 14px; }
+dialog#dlg .foot { display: flex; gap: 10px; margin-top: 16px; }
+dialog#dlg .foot .btn { margin-top: 0; }
+dialog#dlg .btn.danger { background: var(--bad); color: #fff; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
 <style>
@@ -241,6 +252,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
   </section>
 </div>
 
+<dialog id="dlg"><div id="dlg-body"></div></dialog>
 <script>
 const S = { pipes: [], trucks: [], rows: [], loaded: false, saving: false };
 const F = { pipes: [] };           // pipes added to the form
@@ -536,7 +548,8 @@ function renderList() {
     const t = truckByPlate(s.plate);
     return `<details class="list-item"><summary><span><b>Phiếu ${esc(s.slip)}</b> <span class="pill">${esc(s.proj)} · Trip ${s.trip}</span> <span class="pill">${esc(s.ca)}</span></span><span class="pill ok">${s.pipes.length} ống</span></summary>
       <div class="meta">${esc(s.date)}${s.time ? " " + esc(s.time) : ""} · ${esc(s.plate)} · ${esc(t ? t.ncc : "chưa rõ nhà xe")}${t && t.driver ? " · " + esc(t.driver) : ""}</div>
-      <div class="pipes">${s.pipes.map((p) => `<span>${esc(p)}</span>`).join("")}</div></details>`;
+      <div class="pipes">${s.pipes.map((p) => `<span>${esc(p)}</span>`).join("")}</div>
+      <div class="list-actions"><button type="button" class="btn ghost" data-act="edit" data-key="${esc(slipKey(s))}">Sửa phiếu</button><button type="button" class="btn ghost danger" data-act="del" data-key="${esc(slipKey(s))}">Xóa phiếu</button></div></details>`;
   }).join("");
 }
 
@@ -790,6 +803,109 @@ renderAll();
 micInit();
 tick(); setInterval(tick, 1000);
 loadAll();
+
+/* ---------- sửa / xóa phiếu (cần mã PIN) ---------- */
+const E = { slip: null, pipes: [], busy: false };
+const slipKey = (s) => s.slip + "|" + s.proj + "|" + s.trip;
+function dlgMsg(t) { const el = $("dlg-msg"); if (el) el.innerHTML = t ? `<div class="note bad">${t}</div>` : ""; }
+function closeDlg() { if ($("dlg").open) $("dlg").close(); }
+function openDlg() { if (!$("dlg").open) $("dlg").showModal(); }
+function pinField() { return `<label for="e-pin">Mã PIN</label><input id="e-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mã PIN">`; }
+function renderEdit() {
+  const s = E.slip;
+  $("dlg-body").innerHTML = `<h3>Sửa phiếu ${esc(s.slip)}</h3>
+    <div class="meta">${esc(s.proj)} · Trip ${s.trip} · ${esc(s.ca)} · ${esc(s.date)}${s.time ? " " + esc(s.time) : ""} (không đổi)</div>
+    <label for="e-slip">Số phiếu</label><input id="e-slip" value="${esc(E.newSlip)}" autocomplete="off">
+    <label for="e-plate">BKS xe đầu kéo</label><input id="e-plate" value="${esc(E.plate)}" autocomplete="off">
+    <label for="e-pipe">Số pipe (${E.pipes.length} ống)</label>
+    <div class="chips">${E.pipes.map((p, i) => `<span class="chip">${esc(p)}<button type="button" data-erm="${i}" aria-label="Bỏ ${esc(p)}">×</button></span>`).join("")}</div>
+    <div class="row2" style="margin-top:8px"><input id="e-pipe" placeholder="Thêm số pipe" autocomplete="off"><button class="btn" id="e-add" type="button">Thêm</button></div>
+    ${pinField()}
+    <div id="dlg-msg"></div>
+    <div class="foot"><button class="btn ghost" id="e-cancel" type="button">Hủy</button><button class="btn" id="e-save" type="button">Lưu thay đổi</button></div>`;
+}
+function openEdit(key) {
+  const s = slipsOf(S.rows).find((x) => slipKey(x) === key);
+  if (!s) return;
+  E.slip = s; E.pipes = s.pipes.slice(); E.newSlip = s.slip; E.plate = s.plate;
+  renderEdit(); openDlg();
+}
+function editSync() { if ($("e-slip")) { E.newSlip = $("e-slip").value; E.plate = $("e-plate").value; } }
+function editAdd() {
+  editSync();
+  const s = E.slip, n = up(norm($("e-pipe").value)).replace(/\s+/g, "");
+  if (!n) return;
+  const p = S.pipes.find((x) => up(x.no) === n && x.proj === s.proj && x.trip === s.trip);
+  const keep = $("e-pin").value;
+  let err = "";
+  if (!p) { const o = S.pipes.find((x) => up(x.no) === n); err = o ? `${esc(n)} thuộc ${esc(o.proj)} · Trip ${esc(o.trip)}, không thuộc phiếu này.` : `${esc(n)} không có trong danh sách ống.`; }
+  else {
+    const r = loadedMap().get(n);
+    if (r && !(r.slip === s.slip && r.proj === s.proj && r.trip === s.trip)) err = `${esc(n)} đã được xuất ở phiếu ${esc(r.slip)}.`;
+    else if (E.pipes.map(up).includes(n)) err = `${esc(n)} đã có trong phiếu này.`;
+  }
+  if (!err) E.pipes.push(p.no);
+  renderEdit(); $("e-pin").value = keep; dlgMsg(err);
+  if (!err) $("e-pipe").focus();
+}
+async function editSave() {
+  if (E.busy) return;
+  editSync();
+  const s = E.slip, newSlip = norm(E.newSlip), plate = norm(E.plate), t = truckByPlate(plate), pin = $("e-pin").value;
+  const errs = [];
+  if (!newSlip) errs.push("Nhập số phiếu.");
+  else if (slipsOf(S.rows).some((x) => slipKey(x) !== slipKey(s) && up(x.slip) === up(newSlip))) errs.push(`Số phiếu ${esc(newSlip)} đã tồn tại.`);
+  if (!plate) errs.push("Nhập biển kiểm soát."); else if (!t) errs.push("Biển số chưa có trong danh sách xe đầu kéo.");
+  if (!E.pipes.length) errs.push("Phiếu phải có ít nhất một ống. Muốn bỏ cả phiếu thì dùng nút Xóa.");
+  if (!pin) errs.push("Nhập mã PIN.");
+  if (errs.length) { dlgMsg(errs.join("<br>")); return; }
+  E.busy = true; $("e-save").disabled = true; $("e-save").textContent = "Đang lưu…"; dlgMsg("");
+  try {
+    await apiSave({ action: "edit", pin, slip: s.slip, proj: s.proj, trip: s.trip, newSlip, plate: t.plate, pipes: E.pipes });
+    closeDlg(); await loadAll();
+    showStatus("ok", `Đã sửa phiếu ${esc(newSlip)}.`); setTimeout(() => showStatus("", ""), 4000);
+  } catch (e) { dlgMsg(esc((e && e.message) || "lỗi không rõ")); if ($("e-save")) { $("e-save").disabled = false; $("e-save").textContent = "Lưu thay đổi"; } }
+  finally { E.busy = false; }
+}
+function openDel(key) {
+  const s = slipsOf(S.rows).find((x) => slipKey(x) === key);
+  if (!s) return;
+  E.slip = s;
+  $("dlg-body").innerHTML = `<h3>Xóa phiếu ${esc(s.slip)}?</h3>
+    <div class="note warn">Xóa phiếu ${esc(s.slip)} (${s.pipes.length} ống, ${esc(s.proj)} · Trip ${s.trip}). Các ống trong phiếu sẽ trở về "Chưa xuất". Không hoàn tác được.</div>
+    ${pinField()}<div id="dlg-msg"></div>
+    <div class="foot"><button class="btn ghost" id="e-cancel" type="button">Hủy</button><button class="btn danger" id="e-del" type="button">Xóa phiếu</button></div>`;
+  openDlg();
+}
+async function delSave() {
+  if (E.busy) return;
+  const s = E.slip, pin = $("e-pin").value;
+  if (!pin) { dlgMsg("Nhập mã PIN."); return; }
+  E.busy = true; $("e-del").disabled = true; $("e-del").textContent = "Đang xóa…"; dlgMsg("");
+  try {
+    await apiSave({ action: "delete", pin, slip: s.slip, proj: s.proj, trip: s.trip });
+    closeDlg(); await loadAll();
+    showStatus("ok", `Đã xóa phiếu ${esc(s.slip)}. Các ống đã về "Chưa xuất".`); setTimeout(() => showStatus("", ""), 4000);
+  } catch (e) { dlgMsg(esc((e && e.message) || "lỗi không rõ")); if ($("e-del")) { $("e-del").disabled = false; $("e-del").textContent = "Xóa phiếu"; } }
+  finally { E.busy = false; }
+}
+$("dlg").addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.id === "dlg") return closeDlg();
+  if (t.id === "e-cancel") return closeDlg();
+  if (t.id === "e-add") return editAdd();
+  if (t.id === "e-save") return editSave();
+  if (t.id === "e-del") return delSave();
+  const rm = t.closest("[data-erm]");
+  if (rm) { editSync(); const keep = $("e-pin").value; E.pipes.splice(+rm.dataset.erm, 1); renderEdit(); $("e-pin").value = keep; }
+});
+$("dlg").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "e-pipe") { e.preventDefault(); editAdd(); } });
+$("list").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  e.preventDefault();
+  if (b.dataset.act === "edit") openEdit(b.dataset.key); else openDel(b.dataset.key);
+});
 </script>
 
 </body>
