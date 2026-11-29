@@ -446,7 +446,14 @@ function pipeWhy(q) {
   if (!hits.length) return `Không có ống nào khớp "${esc(q)}" trong danh sách ống.`;
   const lm = loadedMap();
   const mine = hits.filter((p) => p.proj === c.proj && p.trip === c.trip);
-  if (mine.length) return mine.every((p) => lm.has(up(p.no)) || F.pipes.map(up).includes(up(p.no))) ? `Ống khớp "${esc(q)}" đã được xuất hoặc đã có trong phiếu này.` : `Không có ống nào khớp "${esc(q)}".`;
+  if (mine.length) {
+    const done = mine.filter((p) => lm.has(up(p.no))), inForm = mine.filter((p) => !lm.has(up(p.no)) && F.pipes.map(up).includes(up(p.no)));
+    if (done.length || inForm.length) {
+      const parts = done.slice(0, 3).map((p) => `${esc(p.no)} tại phiếu ${esc(lm.get(up(p.no)).slip)} (đã ghi nhận)`).concat(inForm.slice(0, 3).map((p) => `${esc(p.no)} đã có trong phiếu đang nhập`));
+      return `Ống khớp "${esc(q)}" không nhập được: ${parts.join("; ")}.`;
+    }
+    return `Không có ống nào khớp "${esc(q)}".`;
+  }
   const o = hits.slice(0, 3).map((p) => `${esc(p.no)} thuộc ${esc(p.proj)} · Trip ${esc(p.trip)}`).join("; ");
   return `Ống này không thuộc ${esc(c.proj)} · Trip ${c.trip}: ${o}. Muốn nhập ống này, hãy đổi Dự án/Trip ở trên.`;
 }
