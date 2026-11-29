@@ -1,0 +1,671 @@
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one narrow column app (form, list) plus a wider dashboard view, tabs on top like the company's slip page */
+:root {
+  --bg: #eef2f8; --card: #ffffff; --ink: #14233b; --muted: #5d6b82; --line: #d9e1ee;
+  --brand: #1f4e8a; --brand-ink: #ffffff; --soft: #eaf0fa; --soft-ink: #1f3a63;
+  --ok: #1a7f4b; --ok-bg: #e3f4ea; --warn: #9a6200; --warn-bg: #fff3d6; --bad: #b3261e; --bad-bg: #fde8e6;
+  --ca1: #1f4e8a; --ca2: #2a9d8f; --ca3: #e0a100; --ca4: #c8553d;
+  --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1626; --card: #16233a; --ink: #e8eefa; --muted: #93a3bf; --line: #2a3b59;
+    --brand: #5b92e0; --brand-ink: #0b1526; --soft: #1d2d4b; --soft-ink: #cfe0ff;
+    --ok: #5fd39a; --ok-bg: #12332a; --warn: #f0c14b; --warn-bg: #3a2f10; --bad: #ff8f86; --bad-bg: #3d1a18;
+    --ca1: #6aa3f0; --ca2: #4cc5b5; --ca3: #f0c14b; --ca4: #ef8a73; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1626; --card: #16233a; --ink: #e8eefa; --muted: #93a3bf; --line: #2a3b59;
+  --brand: #5b92e0; --brand-ink: #0b1526; --soft: #1d2d4b; --soft-ink: #cfe0ff;
+  --ok: #5fd39a; --ok-bg: #12332a; --warn: #f0c14b; --warn-bg: #3a2f10; --bad: #ff8f86; --bad-bg: #3d1a18;
+  --ca1: #6aa3f0; --ca2: #4cc5b5; --ca3: #f0c14b; --ca4: #ef8a73; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; margin: 0;
+  padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.logo { width: 46px; height: 46px; border-radius: 12px; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-size: 22px; font-weight: 800; flex: none; }
+.top h1 { margin: 0; font-size: 22px; letter-spacing: .01em; text-transform: uppercase; line-height: 1.15; }
+.top p { margin: 0; color: var(--muted); font-size: 13px; }
+.top .grow { flex: 1; min-width: 160px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tab { border: 1px solid var(--line); background: var(--soft); color: var(--soft-ink); border-radius: 12px; padding: 13px 8px; font: 700 13px var(--font); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.tab:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: 0 6px 24px rgba(20, 35, 59, .06); }
+.narrow { max-width: 680px; width: 100%; margin: 0 auto; }
+h2 { margin: 0 0 4px; font-size: 17px; text-transform: uppercase; letter-spacing: .02em; }
+h3 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+label { display: block; font-weight: 700; font-size: 13px; margin: 14px 0 6px; }
+label .req { color: var(--bad); }
+input, select, textarea { width: 100%; font: 500 15px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+input[readonly] { background: var(--soft); color: var(--muted); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .row2 { grid-template-columns: 1fr; gap: 0; } .tabs .tab { font-size: 11px; padding: 12px 4px; } }
+.btn { border: 0; border-radius: 12px; padding: 13px 16px; font: 700 15px var(--font); cursor: pointer; background: var(--brand); color: var(--brand-ink); width: 100%; margin-top: 18px; }
+.btn.ghost { background: var(--soft); color: var(--soft-ink); margin-top: 0; width: auto; padding: 10px 14px; font-size: 13px; }
+.btn[disabled] { opacity: .55; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.chip { display: inline-flex; align-items: center; gap: 8px; background: var(--soft); color: var(--soft-ink); border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 13px; font-weight: 600; }
+.chip small { color: var(--muted); font-weight: 500; }
+.chip button { border: 0; background: var(--card); color: var(--bad); width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-weight: 800; line-height: 1; }
+.sugg { border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; overflow: hidden; background: var(--card); }
+.sugg button { display: flex; justify-content: space-between; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); padding: 9px 12px; font: 600 14px var(--font); cursor: pointer; }
+.sugg button:last-child { border-bottom: 0; }
+.sugg button:hover { background: var(--soft); }
+.sugg mark { background: var(--warn-bg); color: var(--warn); border-radius: 3px; padding: 0 2px; }
+.sugg small { color: var(--muted); font-weight: 500; }
+input.invalid { border-color: var(--bad); background: var(--bad-bg); }
+.note { border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 12px; }
+.note.bad { background: var(--bad-bg); color: var(--bad); }
+.note.ok { background: var(--ok-bg); color: var(--ok); }
+.note.warn { background: var(--warn-bg); color: var(--warn); }
+.pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; background: var(--soft); color: var(--soft-ink); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.kpi b { display: block; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.trips { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.trip { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--card); }
+.trip header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.trip header b { font-size: 16px; }
+.bar { height: 10px; border-radius: 6px; background: var(--soft); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--brand); }
+.trip dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 12px 0 0; font-size: 13px; }
+.trip dt { color: var(--muted); } .trip dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
+tfoot td { font-weight: 800; border-bottom: 0; }
+.list-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 10px; background: var(--card); }
+.list-item summary { cursor: pointer; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.list-item .meta { color: var(--muted); font-size: 12.5px; }
+.pipes { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pipes span { background: var(--soft); color: var(--soft-ink); border-radius: 8px; padding: 3px 8px; font-size: 12.5px; font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.toolbar select, .toolbar input { width: auto; min-width: 140px; }
+.empty { text-align: center; color: var(--muted); padding: 28px 8px; }
+.sec { display: flex; flex-direction: column; gap: 12px; }
+svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
+[hidden] { display: none !important; }
+.mic-wrap { position: relative; }
+.mic-wrap input { padding-right: 48px; }
+.mic { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.mic[hidden] { display: none; }
+.mic svg { width: 18px; height: 18px; }
+.mic.on { background: var(--bad); border-color: var(--bad); color: #fff; animation: micp 1s infinite; }
+.mic:disabled { opacity: .4; cursor: not-allowed; }
+@keyframes micp { 50% { box-shadow: 0 0 0 6px rgba(200,40,40,.2); } }
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div class="logo">↗</div>
+    <div class="grow">
+      <h1>Phiếu xuất ống</h1>
+      <p>Load out · dữ liệu lưu trên Google Sheet “HUY QUANG - LOAD OUT”</p>
+    </div>
+    <button class="btn ghost" id="refresh" type="button">Tải lại</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-new" aria-selected="true" data-tab="new">Tạo mới</button>
+    <button class="tab" role="tab" id="tab-list" aria-selected="false" data-tab="list">Danh sách phiếu</button>
+    <button class="tab" role="tab" id="tab-dash" aria-selected="false" data-tab="dash">Dashboard</button>
+  </div>
+
+  <div id="status"></div>
+
+  <!-- TẠO MỚI -->
+  <section id="view-new" class="card narrow">
+    <h2>Nhập phiếu load out</h2>
+    <p class="sub">Chọn dự án, trip, biển số xe đầu kéo rồi thêm các ống trên phiếu.</p>
+
+    <label for="f-slip">Số phiếu <span class="req">*</span></label>
+    <input id="f-slip" type="text" placeholder="Nhập số phiếu" autocomplete="off">
+
+    <div class="row2">
+      <div>
+        <label for="f-proj">Dự án <span class="req">*</span></label>
+        <select id="f-proj"></select>
+      </div>
+      <div>
+        <label for="f-trip">Trip <span class="req">*</span></label>
+        <select id="f-trip"></select>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div>
+        <label for="f-now">Ngày giờ nhập (tự động)</label>
+        <input id="f-now" type="text" readonly>
+      </div>
+      <div>
+        <label for="f-ca">Ca <span class="req">*</span></label>
+        <input id="f-ca" type="text" readonly value="">
+      </div>
+    </div>
+
+    <label for="f-plate">Biển kiểm soát <span class="req">*</span></label>
+    <input id="f-plate" type="text" placeholder="Gõ vài số cuối của biển số, ví dụ 64144" autocomplete="off" autocapitalize="characters">
+    <div id="plate-sugg"></div>
+
+    <label for="f-ncc">Nhà xe</label>
+    <input id="f-ncc" type="text" value="—" readonly>
+    <div id="driver" class="sub" style="margin:6px 0 0"></div>
+
+    <label for="f-pipe">Danh sách PipeNo <span class="req">*</span></label>
+    <input id="f-pipe" type="text" placeholder="Nhập hoặc chọn PipeNo, rồi nhấn Enter" autocomplete="off">
+    <div id="sugg"></div>
+    <div id="pipe-count" class="sub" style="margin:8px 0 0">Số dòng ống: 0</div>
+    <div id="chips" class="chips"></div>
+
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-weight:700;font-size:13px">Dán nhiều số ống cùng lúc</summary>
+      <textarea id="f-bulk" rows="4" placeholder="Mỗi ống một dòng, hoặc cách nhau bằng dấu phẩy" style="margin-top:8px"></textarea>
+      <button class="btn ghost" id="bulk-add" type="button" style="margin-top:8px">Thêm các ống này</button>
+    </details>
+
+    <div id="form-msg"></div>
+    <button class="btn" id="save" type="button">Lưu phiếu</button>
+  </section>
+
+  <!-- DANH SÁCH -->
+  <section id="view-list" class="card" hidden>
+    <div class="toolbar">
+      <div><h2 style="margin:0">Danh sách phiếu đã tạo</h2><div class="sub" id="list-sub" style="margin:2px 0 0"></div></div>
+      <input id="list-q" type="search" placeholder="Tìm số phiếu, BKS, số ống">
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="view-dash" class="sec" hidden>
+    <div class="toolbar" style="margin:0">
+      <h2 style="margin:0">Tiến độ load out</h2>
+      <select id="d-proj" aria-label="Dự án"></select>
+    </div>
+    <div id="dash"></div>
+  </section>
+</div>
+
+<script>
+const S = { pipes: [], trucks: [], rows: [], loaded: false, saving: false };
+const F = { pipes: [] };           // pipes added to the form
+/* Ca = số thứ tự ca làm việc của từng Dự án + Trip, tính từ phiếu đầu tiên (đánh liền, không bỏ số).
+   Ca ngày 07:00–18:00, ca đêm 19:00–06:00 hôm sau. 18:00–19:00 và 06:00–07:00 là giờ giải lao, tính vào ca vừa kết thúc. */
+function winKey(y, m, d, mins) {
+  const day = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  if (mins >= 420 && mins < 1140) return day * 2;       // 07:00–18:59 -> ca ngày
+  if (mins >= 1140) return day * 2 + 1;                 // 19:00–23:59 -> ca đêm của ngày đó
+  return (day - 1) * 2 + 1;                             // 00:00–06:59 -> ca đêm của hôm trước
+}
+function rowKey(r) {
+  const m = /(\d+)\/(\d+)\/(\d+)/.exec(r.date || ""), t = /(\d+):(\d+)/.exec(r.time || "");
+  return m && t ? winKey(+m[3], +m[2], +m[1], +t[1] * 60 + +t[2]) : null;
+}
+function caFor(proj, trip, d) {
+  if (!proj || !trip) return "";
+  const keys = new Set();
+  S.rows.forEach((r) => { if (r.proj === proj && r.trip === trip) { const k = rowKey(r); if (k != null) keys.add(k); } });
+  const k = winKey(d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours() * 60 + d.getMinutes());
+  const sorted = [...keys].sort((a, b) => a - b), i = sorted.indexOf(k);
+  return "Ca " + (i >= 0 ? i + 1 : sorted.filter((x) => x < k).length + 1);
+}
+const p2 = (n) => String(n).padStart(2, "0");
+const fmtNow = (d) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+function tick() {
+  const d = new Date();
+  $("f-now").value = fmtNow(d);
+  $("f-ca").value = caFor($("f-proj").value, num($("f-trip").value), d) || "Chọn dự án và trip";
+}
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s ?? "").trim();
+const up = (s) => norm(s).toUpperCase();
+const num = (s) => { const n = parseInt(String(s).replace(/\D/g, ""), 10); return Number.isFinite(n) ? n : 0; };
+
+function showStatus(kind, html) { $("status").innerHTML = html ? `<div class="note ${kind}">${html}</div>` : ""; }
+function errText(e) { return "Không đọc được Google Sheet: " + esc((e && e.message) || "lỗi không rõ"); }
+
+const API_URL = "https://script.google.com/macros/s/AKfycbxkqXQKPP-A0yJ9o2SAJskGtGTJCaYQnB8oPSzGEsp7WRLdLdnMCxdt6tA_z6BgzlYLOg/exec";
+async function apiGet() {
+  const r = await fetch(API_URL + "?action=getData", { redirect: "follow" });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Lỗi máy chủ");
+  return j.data;
+}
+async function apiSave(payload) {
+  const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Lỗi máy chủ");
+  return j.result;
+}
+function loadAll() {
+  showStatus("warn", "Đang tải dữ liệu từ Google Sheet…");
+  return new Promise((resolve) => {
+    apiGet()
+      .then((d) => {
+        const o = d.pipes, t = d.trucks, n = d.rows;
+        S.pipes = o.slice(1).filter((r) => norm(r[2])).map((r) => ({ proj: norm(r[0]), trip: num(r[1]), no: norm(r[2]), lane: norm(r[3]), stack: norm(r[4]), pos: norm(r[5]) }));
+        S.trucks = t.slice(1).filter((r) => norm(r[8])).map((r) => ({ cert: norm(r[0]), ncc: norm(r[1]), driver: norm(r[2]), phone: norm(r[5]), plate: norm(r[8]) }));
+        S.rows = n.slice(1).filter((r) => norm(r[7])).map((r) => ({ time: norm(r[12]), date: norm(r[0]), ca: norm(r[1]), proj: norm(r[2]), trip: num(r[3]), slip: norm(r[4]), plate: norm(r[5]), pipe: norm(r[7]) }));
+        S.loaded = true; showStatus("", ""); renderAll(); resolve();
+      })
+      .catch((e) => { S.loaded = false; showStatus("bad", errText(e)); resolve(); });
+  });
+}
+
+/* ---------- lookups ---------- */
+const normP = (s) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const truckByPlate = (p) => (normP(p) ? S.trucks.find((t) => normP(t.plate) === normP(p)) : undefined);
+function plateCands(q) {
+  // Gõ vài ký tự cuối (ví dụ 5 số cuối) là ra: ưu tiên khớp cuối biển số, rồi khớp đầu, rồi khớp giữa.
+  const Q = normP(q), seen = new Set(), list = [];
+  for (const t of S.trucks) {
+    const k = normP(t.plate);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    let score = 0;
+    if (!Q) score = 1;
+    else if (k === Q) score = 4;
+    else if (k.endsWith(Q)) score = 3;
+    else if (k.startsWith(Q)) score = 2;
+    else if (k.includes(Q)) score = 1;
+    if (score) list.push({ t, score });
+  }
+  list.sort((x, y) => y.score - x.score || x.t.plate.localeCompare(y.t.plate));
+  return list.slice(0, 8).map((x) => x.t);
+}
+function markPlate(plate, q) {
+  const Q = normP(q);
+  if (!Q) return esc(plate);
+  const re = new RegExp(Q.split("").join("[^A-Za-z0-9]*"), "i");
+  const m = re.exec(plate);
+  if (!m) return esc(plate);
+  return esc(plate.slice(0, m.index)) + "<mark>" + esc(m[0]) + "</mark>" + esc(plate.slice(m.index + m[0].length));
+}
+const loadedMap = () => { const m = new Map(); S.rows.forEach((r) => m.set(up(r.pipe), r)); return m; };
+const projects = () => [...new Set(S.pipes.map((p) => p.proj))].sort();
+const tripsOf = (proj) => [...new Set(S.pipes.filter((p) => p.proj === proj).map((p) => p.trip))].sort((a, b) => a - b);
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const isoToVN = (iso) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+const vnKey = (s) => { const m = /(\d+)\/(\d+)\/(\d+)/.exec(s); return m ? +m[3] * 10000 + +m[2] * 100 + +m[1] : 0; };
+
+/* ---------- form ---------- */
+function fillSelect(sel, items, keep, placeholder) {
+  const cur = keep ?? sel.value;
+  sel.innerHTML = `<option value="">${placeholder}</option>` + items.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+  if (items.map(String).includes(String(cur))) sel.value = cur;
+}
+function renderForm() {
+  // Lần mở đầu: lấy dự án và trip của phiếu gần nhất trong sheet. Sau đó giữ nguyên lựa chọn hiện tại.
+  const first = !F.init, last = S.rows[S.rows.length - 1];
+  fillSelect($("f-proj"), projects(), null, "-- Chọn --");
+  if (first && S.pipes.length) {
+    F.init = true;
+    $("f-proj").value = last && projects().includes(last.proj) ? last.proj : (projects().includes("PC2") ? "PC2" : (projects()[0] || ""));
+  }
+  fillSelect($("f-trip"), tripsOf($("f-proj").value), null, "-- Chọn --");
+  if (first && last && last.proj === $("f-proj").value && tripsOf(last.proj).includes(last.trip)) $("f-trip").value = String(last.trip);
+  renderTruck(); renderChips(); renderSugg();
+}
+function renderTruck() {
+  const v = $("f-plate").value, t = truckByPlate(v);
+  $("f-ncc").value = t ? t.ncc : "—";
+  $("f-plate").classList.toggle("invalid", !!norm(v) && !t);
+  $("driver").style.color = !t && norm(v) ? "var(--bad)" : "";
+  $("driver").textContent = t ? [t.driver, t.phone, t.cert].filter(Boolean).join(" · ") : (norm(v) ? "Biển số này chưa có trong danh sách xe đầu kéo. Chọn một biển số trong gợi ý." : "");
+}
+function renderPlateSugg() {
+  const box = $("plate-sugg");
+  if (document.activeElement !== $("f-plate")) { box.innerHTML = ""; return; }
+  const q = $("f-plate").value;
+  const exact = truckByPlate(q);
+  if (exact && normP(q) === normP(exact.plate)) { box.innerHTML = ""; return; }
+  const c = plateCands(q);
+  box.innerHTML = c.length
+    ? `<div class="sugg">${c.map((t) => `<button type="button" data-plate="${esc(t.plate)}"><span>${markPlate(t.plate, q)}</span><small>${esc(t.ncc)}${t.driver ? " · " + esc(t.driver) : ""}</small></button>`).join("")}</div>`
+    : `<div class="note bad">Không có biển số nào khớp. Kiểm tra lại biển số.</div>`;
+}
+function pickPlate(p) { $("f-plate").value = p; renderTruck(); renderPlateSugg(); }
+function renderChips() {
+  const info = new Map(S.pipes.filter((p) => p.proj === $("f-proj").value && p.trip === num($("f-trip").value)).map((p) => [up(p.no), p]));
+  $("chips").innerHTML = F.pipes.map((no, i) => {
+    const p = info.get(up(no));
+    return `<span class="chip">${esc(no)}${p ? `<small>${esc(p.lane)} · L${esc(p.stack)} · #${esc(p.pos)}</small>` : ""}<button type="button" data-rm="${i}" aria-label="Bỏ ${esc(no)}">×</button></span>`;
+  }).join("");
+  $("pipe-count").textContent = "Số dòng ống: " + F.pipes.length;
+}
+function pipeCtx() {
+  const proj = $("f-proj").value, trip = num($("f-trip").value);
+  const okProj = !!proj && projects().includes(proj);
+  const okTrip = okProj && !!trip && tripsOf(proj).includes(trip);
+  return { proj, trip, ok: okProj && okTrip, okProj };
+}
+function gatePipe() {
+  const c = pipeCtx();
+  $("f-pipe").disabled = !c.ok; $("f-bulk").disabled = !c.ok; $("bulk-add").disabled = !c.ok;
+  $("f-pipe").placeholder = c.ok ? `Gõ vài số cuối của PipeNo (${c.proj} · Trip ${c.trip}), rồi chọn hoặc nhấn Enter` : (c.okProj ? "Chọn Trip trước để nhập ống" : "Chọn Dự án và Trip trước để nhập ống");
+  if ($("mic-f-pipe")) $("mic-f-pipe").disabled = !c.ok;
+  return c;
+}
+function pipeCands(q) {
+  // Chỉ ống đủ 3 điều kiện: đúng dự án, đúng trip, chưa xuất / chưa có trong phiếu. Ưu tiên khớp cuối số ống.
+  const c = pipeCtx(); if (!c.ok) return [];
+  const lm = loadedMap(), inForm = new Set(F.pipes.map(up)), Q = up(q).replace(/\s+/g, "");
+  const list = [];
+  for (const p of S.pipes) {
+    if (p.proj !== c.proj || p.trip !== c.trip) continue;
+    const k = up(p.no);
+    if (lm.has(k) || inForm.has(k)) continue;
+    let score = 0;
+    if (!Q) score = 1;
+    else if (k === Q) score = 4;
+    else if (k.endsWith(Q)) score = 3;
+    else if (k.startsWith(Q)) score = 2;
+    else if (k.includes(Q)) score = 1;
+    if (score) list.push({ p, score });
+  }
+  list.sort((a, b) => b.score - a.score || String(a.p.no).localeCompare(String(b.p.no), "en", { numeric: true }));
+  return list.slice(0, 8).map((x) => x.p);
+}
+const candidates = pipeCands;
+function markPipe(no, q) {
+  const Q = up(q).replace(/\s+/g, ""), s = String(no), i = Q ? up(s).lastIndexOf(Q) : -1;
+  return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + Q.length)) + "</mark>" + esc(s.slice(i + Q.length));
+}
+function pipeWhy(q) {
+  // Giải thích vì sao ống gõ vào không dùng được.
+  const c = pipeCtx(), Q = up(q).replace(/\s+/g, "");
+  const hits = S.pipes.filter((p) => up(p.no).endsWith(Q) || up(p.no) === Q);
+  if (!hits.length) return `Không có ống nào khớp "${esc(q)}" trong danh sách ống.`;
+  const lm = loadedMap();
+  const mine = hits.filter((p) => p.proj === c.proj && p.trip === c.trip);
+  if (mine.length) return mine.every((p) => lm.has(up(p.no)) || F.pipes.map(up).includes(up(p.no))) ? `Ống khớp "${esc(q)}" đã được xuất hoặc đã có trong phiếu này.` : `Không có ống nào khớp "${esc(q)}".`;
+  const o = hits.slice(0, 3).map((p) => `${esc(p.no)} thuộc ${esc(p.proj)} · Trip ${esc(p.trip)}`).join("; ");
+  return `Ống này không thuộc ${esc(c.proj)} · Trip ${c.trip}: ${o}. Muốn nhập ống này, hãy đổi Dự án/Trip ở trên.`;
+}
+function renderSugg() {
+  const c = gatePipe();
+  const q = $("f-pipe").value;
+  if (!document.activeElement || document.activeElement !== $("f-pipe") || !norm(q)) { $("sugg").innerHTML = ""; return; }
+  const list = pipeCands(q);
+  $("sugg").innerHTML = list.length
+    ? `<div class="sugg">${list.map((p) => `<button type="button" data-add="${esc(p.no)}"><span>${markPipe(p.no, q)}</span><small>${esc(p.lane)} · Lớp ${esc(p.stack)} · Vị trí ${esc(p.pos)}</small></button>`).join("")}</div>`
+    : `<div class="note warn">${pipeWhy(q)}</div>`;
+}
+function addPipe(no) {
+  const c = pipeCtx(), n = up(no);
+  if (!c.ok) return "Chọn đúng Dự án và Trip trước khi nhập ống.";
+  const p = S.pipes.find((x) => up(x.no) === n && x.proj === c.proj && x.trip === c.trip);
+  if (!p) {
+    const o = S.pipes.find((x) => up(x.no) === n);
+    return o ? `${esc(n)} thuộc ${esc(o.proj)} · Trip ${esc(o.trip)}, không thuộc ${esc(c.proj)} · Trip ${c.trip}.` : `${esc(n)} không có trong danh sách ống.`;
+  }
+  if (loadedMap().has(n)) return `${esc(n)} đã được xuất ở phiếu ${esc(loadedMap().get(n).slip)}.`;
+  if (F.pipes.map(up).includes(n)) return `${esc(n)} đã có trong phiếu này.`;
+  F.pipes.push(p.no);
+  return "";
+}
+function formMsg(kind, text) { $("form-msg").innerHTML = text ? `<div class="note ${kind}">${text}</div>` : ""; }
+
+async function save() {
+  if (S.saving) return;
+  const slip = norm($("f-slip").value), proj = $("f-proj").value, trip = num($("f-trip").value), ca = caFor($("f-proj").value, num($("f-trip").value), new Date()), plate = norm($("f-plate").value);
+  const errs = [];
+  if (!S.loaded) errs.push("Chưa tải được dữ liệu từ Google Sheet.");
+  if (!slip) errs.push("Nhập số phiếu.");
+  else if (S.rows.some((r) => up(r.slip) === up(slip))) errs.push(`Số phiếu ${esc(slip)} đã tồn tại.`);
+  if (!proj) errs.push("Chọn dự án.");
+  if (!trip) errs.push("Chọn trip.");
+  if (!ca) errs.push("Chọn ca.");
+  const t = truckByPlate(plate);
+  if (!plate) errs.push("Nhập biển kiểm soát."); else if (!t) errs.push("Biển số chưa có trong danh sách xe đầu kéo.");
+  if (!F.pipes.length) errs.push("Thêm ít nhất một ống.");
+  if (errs.length) { formMsg("bad", errs.join("<br>")); return; }
+
+  S.saving = true; $("save").disabled = true; $("save").textContent = "Đang lưu…"; formMsg("", "");
+  try {
+    const res = await apiSave({ slip, proj, trip, ca, plate: t.plate, pipes: F.pipes }).catch((er) => { throw { code: "local", message: er.message }; });
+    const n = F.pipes.length;
+    F.pipes = []; $("f-slip").value = ""; $("f-pipe").value = "";
+    formMsg("ok", `Đã lưu phiếu ${esc(slip)} với ${n} ống (hàng ${res.start}–${res.end} của tab NhapLieu).`);
+    await loadAll();
+  } catch (e) {
+    formMsg("bad", e && e.code === "local" ? esc(e.message) : "Chưa lưu được: " + esc((e && e.message) || "lỗi không rõ"));
+  } finally {
+    S.saving = false; $("save").disabled = false; $("save").textContent = "Lưu phiếu";
+  }
+}
+
+/* ---------- list ---------- */
+function slipsOf(rows) {
+  const m = new Map();
+  rows.forEach((r) => {
+    const k = r.slip + "|" + r.proj + "|" + r.trip;
+    if (!m.has(k)) m.set(k, { slip: r.slip, time: r.time, date: r.date, ca: r.ca, proj: r.proj, trip: r.trip, plate: r.plate, pipes: [] });
+    m.get(k).pipes.push(r.pipe);
+  });
+  return [...m.values()];
+}
+function renderList() {
+  const q = up($("list-q").value);
+  let all = slipsOf(S.rows).sort((a, b) => vnKey(b.date) - vnKey(a.date));
+  $("list-sub").textContent = `${all.length} phiếu · ${S.rows.length} ống đã xuất`;
+  if (q) all = all.filter((s) => up(s.slip).includes(q) || up(s.plate).includes(q) || s.pipes.some((p) => up(p).includes(q)));
+  if (!all.length) { $("list").innerHTML = `<div class="empty">${S.rows.length ? "Không có phiếu nào khớp." : "Chưa có phiếu nào. Tạo phiếu đầu tiên ở tab Tạo mới."}</div>`; return; }
+  $("list").innerHTML = all.map((s) => {
+    const t = truckByPlate(s.plate);
+    return `<details class="list-item"><summary><span><b>Phiếu ${esc(s.slip)}</b> <span class="pill">${esc(s.proj)} · Trip ${s.trip}</span> <span class="pill">${esc(s.ca)}</span></span><span class="pill ok">${s.pipes.length} ống</span></summary>
+      <div class="meta">${esc(s.date)}${s.time ? " " + esc(s.time) : ""} · ${esc(s.plate)} · ${esc(t ? t.ncc : "chưa rõ nhà xe")}${t && t.driver ? " · " + esc(t.driver) : ""}</div>
+      <div class="pipes">${s.pipes.map((p) => `<span>${esc(p)}</span>`).join("")}</div></details>`;
+  }).join("");
+}
+
+/* ---------- dashboard ---------- */
+function renderDash() {
+  const projSel = $("d-proj");
+  const ps = projects();
+  if (!projSel.options.length || projSel.options.length !== ps.length) { projSel.innerHTML = ps.map((p) => `<option>${esc(p)}</option>`).join(""); projSel.value = ps.includes("PC2") ? "PC2" : (ps[0] || ""); }
+  const proj = projSel.value;
+  if (!proj) { $("dash").innerHTML = `<div class="card empty">Chưa có dữ liệu ống.</div>`; return; }
+  const trips = tripsOf(proj);
+  const rows = S.rows.filter((r) => r.proj === proj);
+  const total = S.pipes.filter((p) => p.proj === proj).length;
+  const slipSet = (f) => new Set(rows.filter(f).map((r) => r.slip)).size;
+  const done = rows.length;
+  const maxCa = Math.max(1, ...rows.map((r) => +(/(\d+)/.exec(r.ca) || [0, 0])[1]));
+  const CA = Array.from({ length: maxCa }, (_, i) => "Ca " + (i + 1));
+
+  const tripCards = trips.map((tr) => {
+    const tot = S.pipes.filter((p) => p.proj === proj && p.trip === tr).length;
+    const d = rows.filter((r) => r.trip === tr).length;
+    const pct = tot ? Math.round((d / tot) * 1000) / 10 : 0;
+    return `<div class="trip"><header><b>Trip ${tr}</b><span class="pill${pct >= 100 ? " ok" : ""}">${pct.toString().replace(".", ",")}%</span></header>
+      <div class="bar" role="img" aria-label="Trip ${tr} đã xuất ${pct}%"><i style="width:${Math.min(100, pct)}%"></i></div>
+      <dl><dt>Tổng ống</dt><dd>${tot}</dd><dt>Đã xuất</dt><dd>${d}</dd><dt>Còn lại</dt><dd>${tot - d}</dd><dt>Số chuyến xe</dt><dd>${slipSet((r) => r.trip === tr)}</dd></dl></div>`;
+  }).join("");
+
+  const caRows = trips.map((tr) => {
+    const c = CA.map((ca) => rows.filter((r) => r.trip === tr && r.ca === ca).length);
+    return `<tr><td>Trip ${tr}</td>${c.map((x) => `<td>${x}</td>`).join("")}<td><b>${c.reduce((a, b) => a + b, 0)}</b></td></tr>`;
+  }).join("");
+  const caTot = CA.map((ca) => rows.filter((r) => r.ca === ca).length);
+
+  const nccs = [...new Set(S.trucks.map((t) => t.ncc))].sort();
+  const nccOf = (plate) => (truckByPlate(plate) || {}).ncc || "Chưa rõ nhà xe";
+  const nccList = [...new Set([...nccs, ...rows.map((r) => nccOf(r.plate))])];
+  const nccRows = nccList.map((n) => {
+    const c = trips.map((tr) => slipSet((r) => r.trip === tr && nccOf(r.plate) === n));
+    return `<tr><td>${esc(n)}</td>${c.map((x) => `<td>${x}</td>`).join("")}<td><b>${slipSet((r) => nccOf(r.plate) === n)}</b></td></tr>`;
+  }).join("");
+  const nccFoot = `<tr><td>Tổng</td>${trips.map((tr) => `<td>${slipSet((r) => r.trip === tr)}</td>`).join("")}<td>${slipSet(() => true)}</td></tr>`;
+
+  const days = [...new Set(rows.map((r) => r.date))].sort((a, b) => vnKey(a) - vnKey(b));
+  let cum = 0;
+  const dayData = days.map((d) => { const c = CA.map((ca) => rows.filter((r) => r.date === d && r.ca === ca).length); const s = c.reduce((a, b) => a + b, 0); cum += s; return { d, c, s, cum }; });
+  const dayRows = dayData.slice().reverse().map((x) => `<tr><td>${esc(x.d)}</td>${x.c.map((v) => `<td>${v}</td>`).join("")}<td><b>${x.s}</b></td><td>${x.cum}</td></tr>`).join("");
+
+  $("dash").innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><b>${total}</b><span>Tổng ống</span></div>
+      <div class="kpi"><b>${done}</b><span>Đã xuất</span></div>
+      <div class="kpi"><b>${total - done}</b><span>Còn lại</span></div>
+      <div class="kpi"><b>${slipSet(() => true)}</b><span>Số chuyến xe</span></div>
+    </div>
+    <div class="trips">${tripCards}</div>
+    <div class="card"><h3>Số ống đã xuất theo ca</h3><div class="scroll"><table>
+      <thead><tr><th>Trip</th>${CA.map((c) => `<th>${c}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${caRows}</tbody>
+      <tfoot><tr><td>Tổng</td>${caTot.map((x) => `<td>${x}</td>`).join("")}<td>${done}</td></tr></tfoot></table></div></div>
+    <div class="card"><h3>Số chuyến xe theo nhà xe (đếm theo số phiếu)</h3><div class="scroll"><table>
+      <thead><tr><th>Nhà xe</th>${trips.map((tr) => `<th>Trip ${tr}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${nccRows}</tbody><tfoot>${nccFoot}</tfoot></table></div></div>
+    <div class="card"><h3>Diễn biến theo ngày</h3>
+      ${dayData.length ? `<div class="legend">${CA.map((c, i) => `<span><i style="background:var(--ca${(i % 4) + 1})"></i>${c}</span>`).join("")}</div>${chart(dayData)}
+      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Ngày</th>${CA.map((c) => `<th>${c}</th>`).join("")}<th>Trong ngày</th><th>Lũy kế</th></tr></thead><tbody>${dayRows}</tbody></table></div>` : `<div class="empty">Chưa có ống nào được xuất.</div>`}
+    </div>`;
+}
+function chart(data) {
+  const W = 720, H = 220, L = 34, B = 26, T = 10, R = 8;
+  const max = Math.max(5, ...data.map((d) => d.s));
+  const nice = Math.ceil(max / 5) * 5, step = nice / 5;
+  const bw = Math.min(54, (W - L - R) / data.length * 0.62), gap = (W - L - R) / data.length;
+  const y = (v) => T + (H - T - B) * (1 - v / nice);
+  let g = "";
+  for (let i = 0; i <= 5; i++) { const v = i * step; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`; }
+  data.forEach((d, i) => {
+    const x = L + gap * i + (gap - bw) / 2; let acc = 0;
+    d.c.forEach((v, k) => { if (!v) return; g += `<rect x="${x}" y="${y(acc + v)}" width="${bw}" height="${y(acc) - y(acc + v)}" fill="var(--ca${(k % 4) + 1})"><title>${esc(d.d)} · Ca ${k + 1}: ${v} ống</title></rect>`; acc += v; });
+    g += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(d.d.slice(0, 5))}</text>`;
+  });
+  return `<div class="scroll"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.max(320, data.length * 46)}px" role="img" aria-label="Số ống xuất mỗi ngày theo ca">${g}</svg></div>`;
+}
+
+/* ---------- wiring ---------- */
+function renderAll() { renderForm(); renderList(); renderDash(); }
+function setTab(t) {
+  ["new", "list", "dash"].forEach((k) => { $("view-" + k).hidden = k !== t; $("tab-" + k).setAttribute("aria-selected", String(k === t)); });
+  try { sessionStorage.setItem("lo-tab", t); } catch (e) {}
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+$("refresh").addEventListener("click", loadAll);
+$("save").addEventListener("click", save);
+$("f-proj").addEventListener("change", () => { fillSelect($("f-trip"), tripsOf($("f-proj").value), null, "-- Chọn --"); F.pipes = []; renderChips(); renderSugg(); });
+$("f-trip").addEventListener("change", () => { F.pipes = []; renderChips(); renderSugg(); });
+$("f-plate").addEventListener("input", () => { renderTruck(); renderPlateSugg(); });
+$("f-plate").addEventListener("focus", renderPlateSugg);
+$("f-plate").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const c = plateCands($("f-plate").value);
+  if (c.length) pickPlate(c[0].plate);
+});
+$("f-plate").addEventListener("blur", () => setTimeout(() => {
+  const t = truckByPlate($("f-plate").value);
+  if (t) $("f-plate").value = t.plate;
+  renderTruck(); $("plate-sugg").innerHTML = "";
+}, 120));
+$("plate-sugg").addEventListener("mousedown", (e) => { const b = e.target.closest("[data-plate]"); if (!b) return; e.preventDefault(); pickPlate(b.dataset.plate); });
+$("f-pipe").addEventListener("input", renderSugg);
+$("f-pipe").addEventListener("focus", renderSugg);
+$("f-pipe").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const q = norm($("f-pipe").value); if (!q) return;
+  const cs = pipeCands(q), exact = cs.find((p) => up(p.no) === up(q)) || cs[0];
+  const msg = addPipe(exact ? exact.no : q);
+  formMsg(msg ? "bad" : "", msg); if (!msg) $("f-pipe").value = "";
+  renderChips(); renderSugg();
+});
+$("sugg").addEventListener("mousedown", (e) => {
+  const b = e.target.closest("[data-add]"); if (!b) return;
+  e.preventDefault();
+  const msg = addPipe(b.dataset.add); formMsg(msg ? "bad" : "", msg);
+  $("f-pipe").value = ""; renderChips(); renderSugg();
+});
+$("chips").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; F.pipes.splice(+b.dataset.rm, 1); renderChips(); renderSugg(); });
+$("f-pipe").addEventListener("blur", () => setTimeout(() => { $("sugg").innerHTML = ""; }, 120));
+$("bulk-add").addEventListener("click", () => {
+  const toks = norm($("f-bulk").value).split(/[\s,;]+/).filter(Boolean);
+  const bad = []; let ok = 0;
+  toks.forEach((t) => { const m = addPipe(t); if (m) bad.push(m); else ok++; });
+  $("f-bulk").value = bad.length ? "" : "";
+  formMsg(bad.length ? "warn" : "ok", `Đã thêm ${ok} ống.` + (bad.length ? "<br>" + bad.slice(0, 8).map(esc).join("<br>") + (bad.length > 8 ? `<br>…và ${bad.length - 8} ống khác không thêm được.` : "") : ""));
+  renderChips();
+});
+$("list-q").addEventListener("input", renderList);
+$("d-proj").addEventListener("change", renderDash);
+
+/* ---------- nhập bằng giọng nói (micro) ---------- */
+const SPOKEN = { "không": "0", "khong": "0", "linh": "0", "lẻ": "0", "một": "1", "mốt": "1", "hai": "2", "ba": "3", "bốn": "4", "tư": "4", "năm": "5", "lăm": "5", "sáu": "6", "bảy": "7", "bẩy": "7", "tám": "8", "chín": "9", "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9" };
+const spokenToCode = (t) => String(t || "").toLowerCase().split(/[\s,.\-]+/).filter(Boolean).map((w) => (w in SPOKEN ? SPOKEN[w] : w)).join("").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const mic = { dict: null, rec: null, btn: null, el: null, on: false };
+function micSet(on) { mic.on = on; document.querySelectorAll(".mic").forEach((b) => b.classList.toggle("on", on && b === mic.btn)); }
+function micApply(text, final) {
+  if (!mic.el) return;
+  mic.el.value = spokenToCode(text);
+  mic.el.dispatchEvent(new Event("input", { bubbles: true }));
+  if (final) mic.el.focus();
+}
+function micError(msg) { micSet(false); if (typeof formMsg === "function") formMsg("warn", esc(msg)); }
+async function micToggle(btn, el) {
+  if (mic.on && mic.btn === btn) { try { if (mic.dict) await mic.dict.stop(); if (mic.rec) mic.rec.stop(); } catch (e) {} micSet(false); return; }
+  if (mic.on) { try { if (mic.dict) await mic.dict.stop(); if (mic.rec) mic.rec.stop(); } catch (e) {} }
+  mic.btn = btn; mic.el = el; el.value = ""; el.focus();
+  if (mic.dict) {
+    micSet(true);
+    mic.dict.start().catch((e) => micError(e && e.code === "not_granted" ? "Anh chưa cho phép dùng micro." : "Không bật được micro. Anh thử lại hoặc gõ tay."));
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return micError("Trình duyệt này không hỗ trợ nhập bằng giọng nói. Anh dùng Chrome hoặc gõ tay.");
+  const r = new SR(); r.lang = "vi-VN"; r.interimResults = true; r.continuous = false; mic.rec = r;
+  r.onresult = (ev) => { let t = ""; let fin = false; for (let i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript + " "; if (ev.results[i].isFinal) fin = true; } micApply(t, fin); };
+  r.onerror = (ev) => micError(ev.error === "not-allowed" || ev.error === "service-not-allowed" ? "Trình duyệt chặn micro. Cho phép micro cho trang này rồi thử lại." : "Không nghe được, anh thử nói lại.");
+  r.onend = () => micSet(false);
+  micSet(true);
+  try { r.start(); } catch (e) { micError("Không bật được micro."); }
+}
+function micInit() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const hasClaude = typeof claude !== "undefined" && claude && claude.use;
+  ["f-slip", "f-plate", "f-pipe"].forEach((id) => {
+    const el = $(id); if (!el || $("mic-" + id)) return;
+    const wrap = document.createElement("div"); wrap.className = "mic-wrap";
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+    const b = document.createElement("button"); b.type = "button"; b.className = "mic"; b.id = "mic-" + id; b.title = "Nhập bằng giọng nói"; b.setAttribute("aria-label", "Nhập bằng giọng nói");
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => micToggle(b, el));
+    wrap.appendChild(b);
+    b.hidden = !SR && !hasClaude;
+  });
+  if (hasClaude) {
+    try {
+      claude.use("dictation").then((d) => {
+        if (!d) return; mic.dict = d;
+        d.onPartial(({ text }) => micApply(text, false));
+        d.onFinal(({ text }) => { micApply(text, true); });
+        d.onState(({ state }) => { if (state === "idle") micSet(false); });
+        document.querySelectorAll(".mic").forEach((b) => { b.hidden = false; });
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  if (typeof gatePipe === "function") gatePipe();
+}
+
+try { setTab(sessionStorage.getItem("lo-tab") || "new"); } catch (e) { setTab("new"); }
+renderAll();
+micInit();
+tick(); setInterval(tick, 1000);
+loadAll();
+</script>
