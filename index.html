@@ -106,6 +106,7 @@ tfoot td { font-weight: 800; border-bottom: 0; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .toolbar select, .toolbar input { width: auto; min-width: 140px; }
+.dfilter { display: flex; gap: 8px; }
 .qfilter { display: flex; gap: 8px; flex: 1 1 320px; justify-content: flex-end; min-width: 0; max-width: 100%; }
 .qfilter select { flex: 0 0 130px; min-width: 0; width: 130px; }
 .qfilter input { flex: 1 1 0; width: 0; min-width: 0; }
@@ -217,7 +218,10 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
   <section id="view-dash" class="sec" hidden>
     <div class="toolbar" style="margin:0">
       <h2 style="margin:0">Tiến độ load out</h2>
-      <select id="d-proj" aria-label="Dự án"></select>
+      <div class="dfilter">
+        <select id="d-proj" aria-label="Dự án"></select>
+        <select id="d-trip" aria-label="Trip"></select>
+      </div>
     </div>
     <div id="dash"></div>
   </section>
@@ -529,9 +533,14 @@ function renderDash() {
   if (!projSel.options.length || projSel.options.length !== ps.length) { projSel.innerHTML = ps.map((p) => `<option>${esc(p)}</option>`).join(""); projSel.value = ps.includes("PC2") ? "PC2" : (ps[0] || ""); }
   const proj = projSel.value;
   if (!proj) { $("dash").innerHTML = `<div class="card empty">Chưa có dữ liệu ống.</div>`; return; }
-  const trips = tripsOf(proj);
-  const rows = S.rows.filter((r) => r.proj === proj);
-  const total = S.pipes.filter((p) => p.proj === proj).length;
+  const allTrips = tripsOf(proj), tripSel = $("d-trip");
+  const keep = num(tripSel.value);
+  tripSel.innerHTML = `<option value="">Tất cả trip</option>` + allTrips.map((t) => `<option value="${t}">Trip ${t}</option>`).join("");
+  tripSel.value = allTrips.includes(keep) ? String(keep) : "";
+  const selTrip = num(tripSel.value);
+  const trips = selTrip ? allTrips.filter((t) => t === selTrip) : allTrips;
+  const rows = S.rows.filter((r) => r.proj === proj && (!selTrip || r.trip === selTrip));
+  const total = S.pipes.filter((p) => p.proj === proj && (!selTrip || p.trip === selTrip)).length;
   const slipSet = (f) => new Set(rows.filter(f).map((r) => r.slip)).size;
   const done = rows.length;
   const maxCa = Math.max(1, ...rows.map((r) => +(/(\d+)/.exec(r.ca) || [0, 0])[1]));
@@ -654,7 +663,8 @@ $("bulk-add").addEventListener("click", () => {
 });
 $("list-q").addEventListener("input", renderList);
 $("list-field").addEventListener("change", () => { $("list-q").placeholder = { slip: "Nhập số phiếu cần tìm", pipe: "Nhập số pipe cần tìm", plate: "Nhập số BKS cần tìm (vd 64144)" }[$("list-field").value]; renderList(); $("list-q").focus(); });
-$("d-proj").addEventListener("change", renderDash);
+$("d-proj").addEventListener("change", () => { $("d-trip").value = ""; renderDash(); });
+$("d-trip").addEventListener("change", renderDash);
 
 /* ---------- nhập bằng giọng nói (micro) ---------- */
 const SPOKEN = { "không": "0", "khong": "0", "linh": "0", "lẻ": "0", "một": "1", "mốt": "1", "hai": "2", "ba": "3", "bốn": "4", "tư": "4", "năm": "5", "lăm": "5", "sáu": "6", "bảy": "7", "bẩy": "7", "tám": "8", "chín": "9", "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9" };
