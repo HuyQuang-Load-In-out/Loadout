@@ -556,7 +556,7 @@ function renderList() {
     $("list").innerHTML = res.length ? res.slice(0, LIM).map((x) => pipeCardHtml(x, res.length === 1)).join("") : `<div class="empty">Không có ống nào khớp "${esc(q)}" trong danh sách ống.</div>`;
     return;
   }
-  let all = slipsAll.sort((a, b) => vnKey(b.date) - vnKey(a.date));
+  let all = slipsAll.sort((a, b) => String(b.slip).localeCompare(String(a.slip), "vi", { numeric: true }) || vnKey(b.date) - vnKey(a.date));
   $("list-sub").textContent = `${all.length} phiếu · ${S.rows.length} ống đã xuất`;
   if (q) all = all.filter((s) => fld === "plate" ? normP(s.plate).includes(qc) : up(s.slip).includes(q));
   if (q) $("list-sub").textContent = `Tìm thấy ${all.length} phiếu trong ${slipsAll.length} phiếu`;
@@ -1076,6 +1076,10 @@ function exportRows(proj, trip, status) {
     out.push([p.proj, p.trip, p.no, p.lane, p.stack === "" ? "" : (isNaN(+p.stack) ? p.stack : +p.stack), p.pos === "" ? "" : (isNaN(+p.pos) ? p.pos : +p.pos), p.yard,
       r ? "Đã xuất" : "Chưa xuất", r ? r.slip : "", r ? r.date : "", r ? r.time : "", r ? r.ca : "", r ? r.plate : "", t ? t.ncc : "", t ? t.driver : ""]);
   });
+  // Xếp theo số phiếu tăng dần; ống chưa xuất (chưa có phiếu) xếp cuối, giữ thứ tự luống.
+  const head = out.shift(), idx = new Map(out.map((r, i) => [r, i]));
+  out.sort((x, y) => (x[8] === "") - (y[8] === "") || (x[8] !== "" ? String(x[8]).localeCompare(String(y[8]), "vi", { numeric: true }) : 0) || idx.get(x) - idx.get(y));
+  out.unshift(head);
   return out;
 }
 function openExport(presetProj, presetTrip, presetStatus) {
