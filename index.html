@@ -202,7 +202,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
     <label for="f-plate">Biển kiểm soát <span class="req">*</span></label>
     <input id="f-plate" type="text" placeholder="Gõ vài số cuối của biển số, ví dụ 64144" autocomplete="off" autocapitalize="characters">
     <div id="plate-sugg"></div>
-    <button type="button" class="btn ghost" data-new="truck" style="margin-top:8px">+ Thêm BKS / nhà xe mới</button>
+    <button type="button" class="btn ghost" data-new="truck" style="margin-top:8px">+ Thêm BKS / nhà xe mới</button> <button type="button" class="btn ghost" data-new="trucks" style="margin-top:8px">Sửa / xóa BKS</button>
 
     <label for="f-ncc">Nhà xe</label>
     <input id="f-ncc" type="text" value="—" readonly>
@@ -932,7 +932,7 @@ function openNewTruck() {
     <label for="n-plate">BKS xe đầu kéo</label><input id="n-plate" autocomplete="off" autocapitalize="characters" placeholder="Ví dụ 60H19950">
     <label for="n-driver">Lái xe (không bắt buộc)</label><input id="n-driver" autocomplete="off">
     <label for="n-phone">SĐT (không bắt buộc)</label><input id="n-phone" inputmode="tel" autocomplete="off">
-    <div id="dlg-msg"></div>${newBtns("n-save-truck", "Thêm xe")}`;
+    ${pinField()}<div id="dlg-msg"></div>${newBtns("n-save-truck", "Thêm xe")}`;
   openDlg();
 }
 async function newTruckSave() {
@@ -941,9 +941,11 @@ async function newTruckSave() {
   if (!ncc) return dlgMsg("Nhập tên nhà xe.");
   if (!plate) return dlgMsg("Nhập biển số.");
   if (truckByPlate(plate)) return dlgMsg(`Biển số ${esc(plate)} đã có trong danh sách xe.`);
+  const pin = $("e-pin").value;
+  if (!pin) return dlgMsg("Nhập mã PIN.");
   E.busy = true; $("n-save-truck").disabled = true; $("n-save-truck").textContent = "Đang lưu…"; dlgMsg("");
   try {
-    const res = await apiSave({ action: "addTruck", ncc, plate, driver: norm($("n-driver").value), phone: norm($("n-phone").value) });
+    const res = await apiSave({ action: "addTruck", pin, ncc, plate, driver: norm($("n-driver").value), phone: norm($("n-phone").value) });
     closeDlg(); await loadAll();
     $("f-plate").value = res.plate || plate; renderTruck();
     showStatus("ok", `Đã thêm xe ${esc(res.plate || plate)} (${esc(ncc)}).`); setTimeout(() => showStatus("", ""), 4000);
@@ -978,7 +980,76 @@ async function newPipeSave() {
   finally { E.busy = false; }
 }
 $("dlg").addEventListener("click", (e) => { if (e.target.id === "n-save-truck") newTruckSave(); else if (e.target.id === "n-save-pipe") newPipeSave(); });
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-new]"); if (!b) return; if (b.dataset.new === "truck") openNewTruck(); else openNewPipe(); });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-new]"); if (!b) return; if (b.dataset.new === "truck") openNewTruck(); else if (b.dataset.new === "trucks") openTruckMgr(""); else openNewPipe(); });
+
+/* ---------- sửa / xóa BKS (cần mã PIN) ---------- */
+function openTruckMgr(q) {
+  const Q = normP(q || "");
+  const list = (Q ? S.trucks.filter((t) => normP(t.plate).includes(Q) || up(t.ncc).includes(up(q))) : S.trucks).slice(0, 8);
+  $("dlg-body").innerHTML = `<h3>Sửa / xóa BKS</h3>
+    <label for="t-q">Tìm biển số hoặc nhà xe</label><input id="t-q" value="${esc(q || "")}" autocomplete="off" placeholder="Gõ vài số cuối của biển số">
+    <div class="chips" style="display:block">${list.length ? list.map((t) => `<div class="list-item" style="padding:10px 12px;margin-top:8px"><b>${esc(t.plate)}</b> · ${esc(t.ncc)}${t.driver ? " · " + esc(t.driver) : ""}<div class="list-actions"><button type="button" class="btn ghost" data-tedit="${esc(t.plate)}">Sửa</button><button type="button" class="btn ghost danger" data-tdel="${esc(t.plate)}">Xóa</button></div></div>`).join("") : `<div class="empty">Không có xe nào khớp.</div>`}</div>
+    <div class="foot"><button class="btn ghost" id="e-cancel" type="button">Đóng</button></div>`;
+  openDlg();
+  const el = $("t-q"); if (q) { el.focus(); el.setSelectionRange(q.length, q.length); }
+}
+function openTruckEdit(plate) {
+  const t = truckByPlate(plate); if (!t) return;
+  E.tplate = t.plate;
+  const nccs = [...new Set(S.trucks.map((x) => x.ncc).filter(Boolean))].sort((x, y) => x.localeCompare(y, "vi"));
+  $("dlg-body").innerHTML = `<h3>Sửa xe ${esc(t.plate)}</h3>
+    <label for="n-ncc">Nhà xe</label><input id="n-ncc" list="n-ncc-list" value="${esc(t.ncc)}" autocomplete="off"><datalist id="n-ncc-list">${nccs.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+    <label for="n-plate">BKS xe đầu kéo</label><input id="n-plate" value="${esc(t.plate)}" autocomplete="off" autocapitalize="characters">
+    <label for="n-driver">Lái xe</label><input id="n-driver" value="${esc(t.driver)}" autocomplete="off">
+    <label for="n-phone">SĐT</label><input id="n-phone" value="${esc(t.phone)}" inputmode="tel" autocomplete="off">
+    ${pinField()}<div id="dlg-msg"></div>${newBtns("t-save", "Lưu thay đổi")}`;
+  openDlg();
+}
+async function truckEditSave() {
+  if (E.busy) return;
+  const ncc = norm($("n-ncc").value), plate = normP($("n-plate").value), pin = $("e-pin").value;
+  if (!ncc) return dlgMsg("Nhập tên nhà xe.");
+  if (!plate) return dlgMsg("Nhập biển số.");
+  if (plate !== normP(E.tplate) && truckByPlate(plate)) return dlgMsg(`Biển số ${esc(plate)} đã có trong danh sách xe.`);
+  if (!pin) return dlgMsg("Nhập mã PIN.");
+  E.busy = true; $("t-save").disabled = true; $("t-save").textContent = "Đang lưu…"; dlgMsg("");
+  try {
+    await apiSave({ action: "editTruck", pin, oldPlate: E.tplate, ncc, plate, driver: norm($("n-driver").value), phone: norm($("n-phone").value) });
+    closeDlg(); await loadAll();
+    showStatus("ok", `Đã sửa xe ${esc(plate)}.`); setTimeout(() => showStatus("", ""), 4000);
+  } catch (e) { dlgMsg(esc((e && e.message) || "lỗi không rõ")); if ($("t-save")) { $("t-save").disabled = false; $("t-save").textContent = "Lưu thay đổi"; } }
+  finally { E.busy = false; }
+}
+function openTruckDel(plate) {
+  const t = truckByPlate(plate); if (!t) return;
+  E.tplate = t.plate;
+  const used = new Set(S.rows.filter((r) => normP(r.plate) === normP(t.plate)).map((r) => r.slip)).size;
+  $("dlg-body").innerHTML = `<h3>Xóa xe ${esc(t.plate)}?</h3>
+    <div class="note warn">Xóa ${esc(t.plate)} (${esc(t.ncc)}) khỏi danh sách xe đầu kéo.${used ? ` Biển số này đang dùng ở ${used} phiếu nên sẽ không xóa được.` : ""}</div>
+    ${pinField()}<div id="dlg-msg"></div>
+    <div class="foot"><button class="btn ghost" id="e-cancel" type="button">Hủy</button><button class="btn danger" id="t-del" type="button">Xóa xe</button></div>`;
+  openDlg();
+}
+async function truckDelSave() {
+  if (E.busy) return;
+  const pin = $("e-pin").value;
+  if (!pin) return dlgMsg("Nhập mã PIN.");
+  E.busy = true; $("t-del").disabled = true; $("t-del").textContent = "Đang xóa…"; dlgMsg("");
+  try {
+    await apiSave({ action: "deleteTruck", pin, plate: E.tplate });
+    closeDlg(); await loadAll();
+    showStatus("ok", `Đã xóa xe ${esc(E.tplate)}.`); setTimeout(() => showStatus("", ""), 4000);
+  } catch (e) { dlgMsg(esc((e && e.message) || "lỗi không rõ")); if ($("t-del")) { $("t-del").disabled = false; $("t-del").textContent = "Xóa xe"; } }
+  finally { E.busy = false; }
+}
+$("dlg").addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.id === "t-save") return truckEditSave();
+  if (t.id === "t-del") return truckDelSave();
+  if (t.dataset.tedit) return openTruckEdit(t.dataset.tedit);
+  if (t.dataset.tdel) return openTruckDel(t.dataset.tdel);
+});
+$("dlg").addEventListener("input", (e) => { if (e.target.id === "t-q") openTruckMgr(e.target.value); });
 </script>
 
 </body>
