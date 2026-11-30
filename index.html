@@ -202,6 +202,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
     <label for="f-plate">Biển kiểm soát <span class="req">*</span></label>
     <input id="f-plate" type="text" placeholder="Gõ vài số cuối của biển số, ví dụ 64144" autocomplete="off" autocapitalize="characters">
     <div id="plate-sugg"></div>
+    <button type="button" class="btn ghost" data-new="truck" style="margin-top:8px">+ Thêm BKS / nhà xe mới</button>
 
     <label for="f-ncc">Nhà xe</label>
     <input id="f-ncc" type="text" value="—" readonly>
@@ -210,6 +211,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
     <label for="f-pipe">Danh sách PipeNo <span class="req">*</span></label>
     <input id="f-pipe" type="text" placeholder="Nhập hoặc chọn PipeNo, rồi nhấn Enter" autocomplete="off">
     <div id="sugg"></div>
+    <button type="button" class="btn ghost" data-new="pipe" style="margin-top:8px">+ Thêm số pipe mới</button>
     <div id="pipe-count" class="sub" style="margin:8px 0 0">Số dòng ống: 0</div>
     <div id="chips" class="chips"></div>
 
@@ -372,7 +374,14 @@ function renderForm() {
   }
   fillSelect($("f-trip"), tripsOf($("f-proj").value), null, "-- Chọn --");
   if (first && last && last.proj === $("f-proj").value && tripsOf(last.proj).includes(last.trip)) $("f-trip").value = String(last.trip);
+  if (!norm($("f-slip").value) && document.activeElement !== $("f-slip")) $("f-slip").value = nextSlip();
   renderTruck(); renderChips(); renderSugg();
+}
+function nextSlip() {
+  // Gợi ý: số phiếu lớn nhất trong sheet cộng 1 (giữ nguyên số 0 đứng đầu nếu có).
+  let max = -1, len = 0;
+  S.rows.forEach((r) => { if (/^\d+$/.test(r.slip) && +r.slip > max) { max = +r.slip; len = r.slip.length; } });
+  return max < 0 ? "" : String(max + 1).padStart(len, "0");
 }
 function renderTruck() {
   const v = $("f-plate").value, t = truckByPlate(v);
@@ -500,7 +509,7 @@ async function save() {
   try {
     const res = await apiSave({ slip, proj, trip, ca, plate: t.plate, pipes: F.pipes }).catch((er) => { throw { code: "local", message: er.message }; });
     const n = F.pipes.length;
-    F.pipes = []; $("f-slip").value = ""; $("f-pipe").value = "";
+    F.pipes = []; $("f-slip").value = ""; $("f-pipe").value = ""; $("f-plate").value = "";
     formMsg("ok", `Đã lưu phiếu ${esc(slip)} với ${n} ống (hàng ${res.start}–${res.end} của tab NhapLieu).`);
     await loadAll();
   } catch (e) {
@@ -913,6 +922,63 @@ $("list").addEventListener("click", (e) => {
   e.preventDefault();
   if (b.dataset.act === "edit") openEdit(b.dataset.key); else openDel(b.dataset.key);
 });
+
+/* ---------- thêm mới BKS / nhà xe và số pipe ---------- */
+function newBtns(a, b) { return `<div class="foot"><button class="btn ghost" id="e-cancel" type="button">Hủy</button><button class="btn" id="${a}" type="button">${b}</button></div>`; }
+function openNewTruck() {
+  const nccs = [...new Set(S.trucks.map((t) => t.ncc).filter(Boolean))].sort((x, y) => x.localeCompare(y, "vi"));
+  $("dlg-body").innerHTML = `<h3>Thêm BKS / nhà xe mới</h3>
+    <label for="n-ncc">Nhà xe</label><input id="n-ncc" list="n-ncc-list" autocomplete="off" placeholder="Chọn nhà xe có sẵn hoặc gõ tên mới"><datalist id="n-ncc-list">${nccs.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+    <label for="n-plate">BKS xe đầu kéo</label><input id="n-plate" autocomplete="off" autocapitalize="characters" placeholder="Ví dụ 60H19950">
+    <label for="n-driver">Lái xe (không bắt buộc)</label><input id="n-driver" autocomplete="off">
+    <label for="n-phone">SĐT (không bắt buộc)</label><input id="n-phone" inputmode="tel" autocomplete="off">
+    <div id="dlg-msg"></div>${newBtns("n-save-truck", "Thêm xe")}`;
+  openDlg();
+}
+async function newTruckSave() {
+  if (E.busy) return;
+  const ncc = norm($("n-ncc").value), plate = normP($("n-plate").value);
+  if (!ncc) return dlgMsg("Nhập tên nhà xe.");
+  if (!plate) return dlgMsg("Nhập biển số.");
+  if (truckByPlate(plate)) return dlgMsg(`Biển số ${esc(plate)} đã có trong danh sách xe.`);
+  E.busy = true; $("n-save-truck").disabled = true; $("n-save-truck").textContent = "Đang lưu…"; dlgMsg("");
+  try {
+    const res = await apiSave({ action: "addTruck", ncc, plate, driver: norm($("n-driver").value), phone: norm($("n-phone").value) });
+    closeDlg(); await loadAll();
+    $("f-plate").value = res.plate || plate; renderTruck();
+    showStatus("ok", `Đã thêm xe ${esc(res.plate || plate)} (${esc(ncc)}).`); setTimeout(() => showStatus("", ""), 4000);
+  } catch (e) { dlgMsg(esc((e && e.message) || "lỗi không rõ")); if ($("n-save-truck")) { $("n-save-truck").disabled = false; $("n-save-truck").textContent = "Thêm xe"; } }
+  finally { E.busy = false; }
+}
+function openNewPipe() {
+  const projs = projects(), cp = $("f-proj").value || projs[0] || "", ct = $("f-trip").value;
+  $("dlg-body").innerHTML = `<h3>Thêm số pipe mới</h3>
+    <div class="row2"><div><label for="n-proj">Dự án</label><select id="n-proj">${projs.map((p) => `<option${p === cp ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
+    <div><label for="n-trip">Trip</label><input id="n-trip" inputmode="numeric" value="${esc(ct)}" autocomplete="off"></div></div>
+    <label for="n-pipe">Số pipe</label><input id="n-pipe" autocomplete="off" autocapitalize="characters" placeholder="Ví dụ PC2NA0999">
+    <div class="row2"><div><label for="n-lane">Luống</label><input id="n-lane" autocomplete="off"></div><div><label for="n-stack">Lớp</label><input id="n-stack" inputmode="numeric" autocomplete="off"></div></div>
+    <div class="row2"><div><label for="n-pos">Vị trí</label><input id="n-pos" inputmode="numeric" autocomplete="off"></div><div><label for="n-yard">Bãi</label><input id="n-yard" autocomplete="off"></div></div>
+    <div id="dlg-msg"></div>${newBtns("n-save-pipe", "Thêm ống")}`;
+  openDlg();
+}
+async function newPipeSave() {
+  if (E.busy) return;
+  const proj = $("n-proj").value, trip = num($("n-trip").value), no = up(norm($("n-pipe").value)).replace(/\s+/g, "");
+  if (!proj) return dlgMsg("Chọn dự án.");
+  if (!trip) return dlgMsg("Nhập trip.");
+  if (!no) return dlgMsg("Nhập số pipe.");
+  const ex = S.pipes.find((x) => up(x.no) === no);
+  if (ex) return dlgMsg(`${esc(no)} đã có trong danh sách ống (${esc(ex.proj)} · Trip ${esc(ex.trip)}).`);
+  E.busy = true; $("n-save-pipe").disabled = true; $("n-save-pipe").textContent = "Đang lưu…"; dlgMsg("");
+  try {
+    await apiSave({ action: "addPipe", proj, trip, pipe: no, lane: norm($("n-lane").value), stack: norm($("n-stack").value), pos: norm($("n-pos").value), yard: norm($("n-yard").value) });
+    closeDlg(); await loadAll();
+    showStatus("ok", `Đã thêm ống ${esc(no)} vào ${esc(proj)} · Trip ${trip}.`); setTimeout(() => showStatus("", ""), 4000);
+  } catch (e) { dlgMsg(esc((e && e.message) || "lỗi không rõ")); if ($("n-save-pipe")) { $("n-save-pipe").disabled = false; $("n-save-pipe").textContent = "Thêm ống"; } }
+  finally { E.busy = false; }
+}
+$("dlg").addEventListener("click", (e) => { if (e.target.id === "n-save-truck") newTruckSave(); else if (e.target.id === "n-save-pipe") newPipeSave(); });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-new]"); if (!b) return; if (b.dataset.new === "truck") openNewTruck(); else openNewPipe(); });
 </script>
 
 </body>
