@@ -644,6 +644,18 @@ function renderDash() {
     return `<svg class="ring" viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Hoàn thành ${pctF(donePct)}"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--soft)" stroke-width="16"/><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--ok)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 70 70)"/><text x="70" y="70" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${pctF(donePct)}</text><text x="70" y="92" text-anchor="middle" font-size="12" fill="var(--muted)">hoàn thành</text></svg>`;
   })();
   const scopeText = proj + (selTrip ? " · Trip " + selTrip : " · Tất cả trip");
+  const lmD = loadedMap();
+  const todo = S.pipes.filter((p) => p.proj === proj && (!selTrip || p.trip === selTrip) && !lmD.has(up(p.no)));
+  const lanes = new Map();
+  todo.forEach((p) => { const k = p.trip + "|" + p.lane; if (!lanes.has(k)) lanes.set(k, { trip: p.trip, lane: p.lane, list: [] }); lanes.get(k).list.push(p); });
+  const nat = (x, y) => String(x).localeCompare(String(y), "vi", { numeric: true });
+  const laneList = [...lanes.values()].sort((x, y) => x.trip - y.trip || nat(x.lane, y.lane));
+  const todoCard = `<div class="card"><h3>Danh sách ống chưa xuất</h3>
+      <div class="sub" style="margin:-4px 0 8px">${esc(scopeText)} · còn ${todo.length} ống chưa xuất, chia theo trip và luống.</div>
+      <button type="button" class="btn ghost" data-export-todo style="margin:0 0 8px">Xuất file Excel danh sách chưa xuất</button>
+      ${laneList.length ? laneList.map((g) => `<details class="list-item"><summary><span><b>Trip ${esc(g.trip)} · Luống ${esc(g.lane || "?")}</b></span><span class="pill warn">${g.list.length} ống</span></summary>
+        <div class="pipes">${g.list.sort((x, y) => nat(x.stack, y.stack) || nat(x.pos, y.pos)).map((p) => `<span title="Lớp ${esc(p.stack)} · Vị trí ${esc(p.pos)}">${esc(p.no)} <small>L${esc(p.stack)}·VT${esc(p.pos)}</small></span>`).join("")}</div></details>`).join("") : `<div class="empty">Tất cả ống đã xuất.</div>`}
+    </div>`;
 
   $("dash").innerHTML = `
     <div class="kpis">
@@ -676,7 +688,8 @@ function renderDash() {
       <h4>Tỷ lệ chuyến xe theo nhà xe</h4>
       ${stackHtml(nccItems, "chuyến")}
       <div class="sub" style="margin-top:12px">Ca làm việc: ngày 07:00–18:00, đêm 19:00–06:00. Số ca còn lại là ước tính theo năng suất trung bình, chỉ mang tính tham khảo.</div>
-    </div>`;
+    </div>
+    ${todoCard}`;
 }
 function execChart(data, total) {
   const W = 720, H = 260, L = 40, R = 46, T = 24, B = 48;
@@ -1065,15 +1078,15 @@ function exportRows(proj, trip, status) {
   });
   return out;
 }
-function openExport() {
-  const projs = projects(), cp = projs.includes("PC2") ? "PC2" : (projs[0] || "");
+function openExport(presetProj, presetTrip, presetStatus) {
+  const projs = projects(), cp = presetProj || (projs.includes("PC2") ? "PC2" : (projs[0] || ""));
   $("dlg-body").innerHTML = `<h3>Xuất file Excel</h3>
     <label for="x-proj">Dự án</label><select id="x-proj">${projs.map((p) => `<option${p === cp ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
     <label for="x-trip">Trip</label><select id="x-trip"></select>
     <label for="x-status">Trạng thái</label><select id="x-status"><option value="all">Tất cả (có cột Đã xuất / Chưa xuất)</option><option value="todo">Chỉ ống chưa xuất</option><option value="done">Chỉ ống đã xuất</option></select>
     <div id="x-count" class="sub" style="margin-top:10px"></div><div id="dlg-msg"></div>
     <div class="foot"><button class="btn ghost" id="e-cancel" type="button">Đóng</button><button class="btn" id="x-go" type="button">Tải file</button></div>`;
-  fillExportTrips(); openDlg(); exportCount();
+  fillExportTrips(); if (presetTrip) $("x-trip").value = String(presetTrip); if (presetStatus) $("x-status").value = presetStatus; openDlg(); exportCount();
 }
 function fillExportTrips() { $("x-trip").innerHTML = `<option value="">Tất cả trip</option>` + tripsOf($("x-proj").value).map((t) => `<option value="${t}">Trip ${t}</option>`).join(""); }
 function exportCount() { const r = exportRows($("x-proj").value, num($("x-trip").value), $("x-status").value); $("x-count").textContent = `${r.length - 1} ống sẽ có trong file.`; }
@@ -1099,7 +1112,8 @@ async function exportGo() {
   }
   $("x-go").disabled = false; $("x-go").textContent = "Tải file";
 }
-$("export-open").addEventListener("click", openExport);
+$("export-open").addEventListener("click", () => openExport());
+$("dash").addEventListener("click", (e) => { if (e.target.closest("[data-export-todo]")) openExport($("d-proj").value, num($("d-trip").value), "todo"); });
 $("dlg").addEventListener("change", (e) => { if (e.target.id === "x-proj") { fillExportTrips(); exportCount(); } else if (e.target.id === "x-trip" || e.target.id === "x-status") exportCount(); });
 $("dlg").addEventListener("click", (e) => { if (e.target.id === "x-go") exportGo(); });
 </script>
