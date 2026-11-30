@@ -238,6 +238,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
         <input id="list-q" type="search" placeholder="Nhập số phiếu cần tìm" autocomplete="off">
       </div>
     </div>
+    <button type="button" class="btn ghost" id="export-open" style="margin:0 0 10px">Xuất file Excel: trạng thái xuất / chưa xuất</button>
     <div id="list"></div>
   </section>
 
@@ -1050,6 +1051,57 @@ $("dlg").addEventListener("click", (e) => {
   if (t.dataset.tdel) return openTruckDel(t.dataset.tdel);
 });
 $("dlg").addEventListener("input", (e) => { if (e.target.id === "t-q") openTruckMgr(e.target.value); });
+
+/* ---------- xuất file trạng thái xuất / chưa xuất ---------- */
+function exportRows(proj, trip, status) {
+  const lm = loadedMap();
+  const out = [["Dự án", "Trip", "Số pipe", "Luống", "Lớp", "Vị trí", "Bãi", "Trạng thái", "Số phiếu", "Ngày", "Giờ", "Ca", "BKS xe đầu kéo", "Nhà xe", "Lái xe"]];
+  S.pipes.filter((p) => (!proj || p.proj === proj) && (!trip || p.trip === trip)).forEach((p) => {
+    const r = lm.get(up(p.no)), t = r ? truckByPlate(r.plate) : null;
+    if (status === "done" && !r) return;
+    if (status === "todo" && r) return;
+    out.push([p.proj, p.trip, p.no, p.lane, p.stack === "" ? "" : (isNaN(+p.stack) ? p.stack : +p.stack), p.pos === "" ? "" : (isNaN(+p.pos) ? p.pos : +p.pos), p.yard,
+      r ? "Đã xuất" : "Chưa xuất", r ? r.slip : "", r ? r.date : "", r ? r.time : "", r ? r.ca : "", r ? r.plate : "", t ? t.ncc : "", t ? t.driver : ""]);
+  });
+  return out;
+}
+function openExport() {
+  const projs = projects(), cp = projs.includes("PC2") ? "PC2" : (projs[0] || "");
+  $("dlg-body").innerHTML = `<h3>Xuất file Excel</h3>
+    <label for="x-proj">Dự án</label><select id="x-proj">${projs.map((p) => `<option${p === cp ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
+    <label for="x-trip">Trip</label><select id="x-trip"></select>
+    <label for="x-status">Trạng thái</label><select id="x-status"><option value="all">Tất cả (có cột Đã xuất / Chưa xuất)</option><option value="todo">Chỉ ống chưa xuất</option><option value="done">Chỉ ống đã xuất</option></select>
+    <div id="x-count" class="sub" style="margin-top:10px"></div><div id="dlg-msg"></div>
+    <div class="foot"><button class="btn ghost" id="e-cancel" type="button">Đóng</button><button class="btn" id="x-go" type="button">Tải file</button></div>`;
+  fillExportTrips(); openDlg(); exportCount();
+}
+function fillExportTrips() { $("x-trip").innerHTML = `<option value="">Tất cả trip</option>` + tripsOf($("x-proj").value).map((t) => `<option value="${t}">Trip ${t}</option>`).join(""); }
+function exportCount() { const r = exportRows($("x-proj").value, num($("x-trip").value), $("x-status").value); $("x-count").textContent = `${r.length - 1} ống sẽ có trong file.`; }
+function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = () => rej(new Error("không tải được thư viện")); document.head.appendChild(el); }); }
+function saveBlob(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+async function exportGo() {
+  const proj = $("x-proj").value, trip = num($("x-trip").value), status = $("x-status").value;
+  const rows = exportRows(proj, trip, status);
+  if (rows.length < 2) return dlgMsg("Không có ống nào để xuất.");
+  const name = `LoadOut_${proj}${trip ? "_Trip" + trip : "_TatCaTrip"}_${status === "todo" ? "ChuaXuat" : status === "done" ? "DaXuat" : "TrangThai"}_${todayISO()}`;
+  $("x-go").disabled = true; $("x-go").textContent = "Đang tạo file…"; dlgMsg("");
+  try {
+    if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [8, 6, 13, 8, 6, 8, 8, 11, 10, 12, 10, 7, 14, 16, 20].map((w) => ({ wch: w }));
+    ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: 14 } }) };
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Trang thai xuat");
+    XLSX.writeFile(wb, name + ".xlsx");
+  } catch (e) {
+    // Không tải được thư viện Excel: xuất CSV (UTF-8, Excel mở được)
+    const csv = "﻿" + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    saveBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), name + ".csv");
+  }
+  $("x-go").disabled = false; $("x-go").textContent = "Tải file";
+}
+$("export-open").addEventListener("click", openExport);
+$("dlg").addEventListener("change", (e) => { if (e.target.id === "x-proj") { fillExportTrips(); exportCount(); } else if (e.target.id === "x-trip" || e.target.id === "x-status") exportCount(); });
+$("dlg").addEventListener("click", (e) => { if (e.target.id === "x-go") exportGo(); });
 </script>
 
 </body>
